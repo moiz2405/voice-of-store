@@ -22,3 +22,5 @@ RT-05*.html
 # NOTE: deliberately NOT ignoring *.csv at the top level, and NOT ignoring
 # FULL_CODE/artifacts/ — the committed submission/ files and the model
 # artefact must both survive a fresh clone.
+R5_project.zip
+*.tsbuildinfo
