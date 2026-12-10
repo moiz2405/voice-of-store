@@ -1,0 +1,15 @@
+[      81ms] [WARNING] Manifest: property 'start_url' ignored, should be same origin as document. @ https://www.redditstatic.com/desktop2x/img/favicon/manifest.json:1
+[      81ms] [WARNING] Manifest: property 'scope' ignored. Start url should be within scope of scope URL. @ https://www.redditstatic.com/desktop2x/img/favicon/manifest.json:1
+[      81ms] [WARNING] Manifest: property 'url' ignored, should be within scope of the manifest. @ https://www.redditstatic.com/desktop2x/img/favicon/manifest.json:1
+[      81ms] [WARNING] Manifest: property 'url' of 'shortcut' not present. @ https://www.redditstatic.com/desktop2x/img/favicon/manifest.json:1
+[      81ms] [WARNING] Manifest: property 'url' ignored, should be within scope of the manifest. @ https://www.redditstatic.com/desktop2x/img/favicon/manifest.json:1
+[      81ms] [WARNING] Manifest: property 'url' of 'shortcut' not present. @ https://www.redditstatic.com/desktop2x/img/favicon/manifest.json:1
+[      81ms] [WARNING] Manifest: property 'url' ignored, should be within scope of the manifest. @ https://www.redditstatic.com/desktop2x/img/favicon/manifest.json:1
+[      81ms] [WARNING] Manifest: property 'url' of 'shortcut' not present. @ https://www.redditstatic.com/desktop2x/img/favicon/manifest.json:1
+[      81ms] [WARNING] Manifest: property 'url' ignored, should be within scope of the manifest. @ https://www.redditstatic.com/desktop2x/img/favicon/manifest.json:1
+[      81ms] [WARNING] Manifest: property 'url' of 'shortcut' not present. @ https://www.redditstatic.com/desktop2x/img/favicon/manifest.json:1
+[      81ms] [WARNING] Manifest: property 'url' ignored, should be within scope of the manifest. @ https://www.redditstatic.com/desktop2x/img/favicon/manifest.json:1
+[      81ms] [WARNING] Manifest: property 'url' of 'shortcut' not present. @ https://www.redditstatic.com/desktop2x/img/favicon/manifest.json:1
+[      82ms] [WARNING] Manifest: property 'url' ignored, should be within scope of the manifest. @ https://www.redditstatic.com/desktop2x/img/favicon/manifest.json:1
+[      82ms] [WARNING] Manifest: property 'url' of 'shortcut' not present. @ https://www.redditstatic.com/desktop2x/img/favicon/manifest.json:1
+[     306ms] [LOG] {width: 0, height: 0, isOverlay: true, isWarning: false, isNSFW: false} @ https://www.redditstatic.com/reddit.en.nBLA_HYpm1I.js:18

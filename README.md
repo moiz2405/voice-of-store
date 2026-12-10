@@ -30,6 +30,22 @@ half, where it exercises exactly one incident.
 
 ---
 
+## Demo
+
+![Voice-of-Store dashboard](FULL_CODE/docs/dashboard-south-week16.png)
+
+*South region, week 16 (2026-07-13).* The emerging flag is the refrigeration incident at **Saffron Market RS
+Puram** — the same store-week the analysis found independently. Clicking any evidence id opens the source
+record; here it is a staff shift note: "fyi dairy chiller warm in night shift, temp log nt filled, curd sour".
+Issue cards carry the severity chip, owning function, trend against last week, affected stores by format, and
+two verbatim quotes (channel + store + `feedback_id`).
+
+Tabs switch region, the selector switches week (all 26), and the footer always carries the escalation rule, the
+precision statement and the "what this system cannot see" box. `Ctrl/Cmd-P` prints the current region-week as the
+one-page brief.
+
+---
+
 ## Quick start
 
 ```bash
