@@ -179,6 +179,10 @@ flags (same store names, same types) to come out.
   clusters, not individuals.
 * **Synthetic data.** Labels, severity and actionable flags are generated; treat the whole thing as a
   method demonstration.
+* **De-duplication is partial.** Each issue card reports `N reports (M distinct texts)` using exact matching, so
+  copy-paste and template repeats are visible. Cross-channel restatements of the same event ("worms in atta" in a
+  review, a "keeda" call transcript, a staff note) are *not* clustered — that was the stretch goal and a
+  similarity threshold on this corpus tends to merge unrelated issues.
 * The lead score is only knowable in the range [−2, +4] and depends on the organisers' hidden incident key;
   the public run exercises exactly one incident.
 
