@@ -2,10 +2,12 @@
 
 type Props = {
   data: number[];
+  labels?: string[];
   width?: number;
   height?: number;
   tone?: "ink" | "up" | "down" | "muted";
   fill?: boolean;
+  unit?: string;
 };
 
 const COLORS: Record<NonNullable<Props["tone"]>, string> = {
@@ -16,7 +18,7 @@ const COLORS: Record<NonNullable<Props["tone"]>, string> = {
 };
 
 /** Inline sparkline: no chart library, no layout jitter, prints cleanly. */
-export function Sparkline({ data, width = 88, height = 26, tone = "ink", fill = true }: Props) {
+export function Sparkline({ data, labels, width = 88, height = 26, tone = "ink", fill = true, unit = "" }: Props) {
   if (!data || data.length === 0) return <svg width={width} height={height} aria-hidden="true" />;
   const pad = 2;
   const w = width - pad * 2;
@@ -38,10 +40,15 @@ export function Sparkline({ data, width = 88, height = 26, tone = "ink", fill = 
   const [lx, ly] = pts[pts.length - 1];
 
   return (
-    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true" role="presentation">
+    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Weekly trend">
       {fill && <path d={area} fill={color} opacity={0.06} />}
       <path d={line} fill="none" stroke={color} strokeWidth={1.25} strokeLinecap="round" strokeLinejoin="round" />
       <circle cx={lx} cy={ly} r={2} fill={color} />
+      {pts.map(([x, y], i) => (
+        <circle key={i} cx={x} cy={y} r={5} fill="transparent">
+          <title>{`${labels?.[i] ?? `week ${i + 1}`}: ${data[i]}${unit}`}</title>
+        </circle>
+      ))}
     </svg>
   );
 }

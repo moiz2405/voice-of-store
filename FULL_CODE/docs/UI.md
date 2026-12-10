@@ -69,3 +69,29 @@ Region segmented control, week stepper (`‹` / `›`) plus a native select for 
 
 No emoji. No accent hue in the chrome. No shadows except one soft elevation for the modal. No card inside a
 card. Maximum two font sizes per block. All numbers tabular and formatted (`1,234`, `12.3%`, `+8%`).
+
+## Implemented elements (v2)
+
+| Element | Behaviour |
+| --- | --- |
+| Region segmented control | black pill marks the active region; rest are ghost |
+| Week stepper + picker | `‹` / `›` buttons plus a select rendered as the label itself; `←` / `→` keys step weeks |
+| As-of line | "as of Sun 19 Jul" — states the causal cutoff for the flags on screen |
+| Copy link | writes the deep link (`?region=&week=`) and confirms with an inline toast |
+| Method dialog | scoring formulas, held-out model card, detector design, limits |
+| Print brief | `window.print()`; print stylesheet produces the one-page brief with its own masthead |
+| KPI strip | four stats, each with a delta or a 12-week sparkline |
+| Issue row | rank, title, severity pill, owner, id, share meter, trend, sparkline, count, quotes, stores, severity mix |
+| Quote expansion | one quote visible, "+N more quotes" opens the rest |
+| Owner filter | narrows the top five to one owning function, with counts and an explanatory empty state |
+| Emerging panel | confidence meter and evidence chips that open the source record |
+| Severity snapshot | stacked composition bar with counts and percentages |
+| Routing bars | proportional load per owning function |
+| Skeletons | static blocks while the first brief loads |
+| Focus & keyboard | visible focus rings, `Esc` closes dialogs, arrows change week |
+
+## Known omissions
+
+* No dark mode: the brief is a printed artefact, and a paper palette is the point.
+* No chart library: every mark is hand-rolled SVG/CSS so the page stays deterministic and prints identically.
+* Region comparison view (all five regions side by side) is deliberately out of scope; the brief is per-region.

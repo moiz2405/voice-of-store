@@ -44,6 +44,11 @@ Tabs switch region, the selector switches week (all 26), and the footer always c
 precision statement and the "what this system cannot see" box. `Ctrl/Cmd-P` prints the current region-week as the
 one-page brief.
 
+**Interaction details** — deep links (`?region=South&week=2026-07-13`), `←/→` to step weeks, `Esc` to close dialogs,
+copy-link, an owner filter on the top five, a per-issue sparkline tooltip, and a **Method** dialog that shows the
+scoring formulas, the held-out model card, the detector design and the honest limits. Quote and evidence chips open
+the source record.
+
 The interface follows the design system in [`FULL_CODE/docs/UI.md`](FULL_CODE/docs/UI.md): paper canvas with
 hairline rules, black/grey/white controls, and colour reserved for severity and trend. Every number has a visual
 partner — a 12-week sparkline, a share meter, a severity composition bar, a confidence meter or a routing bar.

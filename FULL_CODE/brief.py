@@ -30,7 +30,7 @@ from FULL_CODE.utils.core import (
 )
 
 TOP_ISSUES = 5
-QUOTES = 2
+QUOTES = 4
 SEV_WEIGHT = {"low": 1.0, "medium": 2.0, "high": 3.0, "critical": 4.0}
 
 ESCALATION_RULE = (
@@ -285,4 +285,5 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
 

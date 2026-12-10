@@ -1,9 +1,9 @@
 "use client";
 
-import type { Issue, Severity } from "@/lib/types";
-import { Sparkline as Spark } from "./Sparkline";
+import type { Issue } from "@/lib/types";
+import { Sparkline } from "./Sparkline";
 
-const ORDER: Severity[] = ["low", "medium", "high", "critical"];
+const ORDER: Array<Issue["severity"]> = ["low", "medium", "high", "critical"];
 
 const TREND: Record<Issue["trend"], string> = { up: "▲", down: "▼", flat: "–" };
 
@@ -14,15 +14,29 @@ function fmtPct(x: number) {
 export function IssueRow({
   issue,
   rank,
+  weekIndex,
   onOpenQuote,
 }: {
   issue: Issue;
   rank: number;
+  weekIndex: number;
   onOpenQuote: (id: string) => void;
 }) {
   const mixTotal = ORDER.reduce((s, k) => s + (issue.severity_mix?.[k] ?? 0), 0);
   const prev = issue.count_prev_week;
   const delta = issue.count - prev;
+  const labels = issue.history.map((_, i) => `W${weekIndex - (issue.history.length - 1 - i)}`);
+  const [first, ...rest] = issue.quotes;
+
+  const quote = (q: Issue["quotes"][number]) => (
+    <button key={q.feedback_id} className="quote" onClick={() => onOpenQuote(q.feedback_id)}>
+      “{q.text}”
+      <span className="src">
+        {q.channel.replace(/_/g, " ")}
+        {q.store_name ? ` · ${q.store_name}` : ""} · <span className="mono">{q.feedback_id}</span>
+      </span>
+    </button>
+  );
 
   return (
     <article className="issue">
@@ -32,10 +46,7 @@ export function IssueRow({
         <div className="issue-title">
           <h3>{issue.issue_type}</h3>
           <div className="issue-sub">
-            <span className={`sev ${issue.severity}`}>
-              <i />
-              {issue.severity}
-            </span>
+            <span className={`sev ${issue.severity}`}>{issue.severity}</span>
             <span className="dotsep">·</span>
             <span>{issue.owner_function}</span>
             <span className="dotsep">·</span>
@@ -54,27 +65,30 @@ export function IssueRow({
           </div>
         </div>
 
-        <div className="issue-spark" title={`Last ${issue.history.length} weeks`}>
-          <Spark data={issue.history} />
+        <div className="issue-spark">
+          <Sparkline data={issue.history} labels={labels} width={88} height={26} />
         </div>
 
         <div className="issue-count">
           <b className="num">{issue.count}</b>
-          <span title={`${prev} last week`}>{delta === 0 ? "no change" : `${delta > 0 ? "+" : "−"}${Math.abs(delta)} vs last wk`}</span>
+          <span title={`${prev} last week`}>
+            {delta === 0 ? "no change" : `${delta > 0 ? "+" : "−"}${Math.abs(delta)} vs last wk`}
+          </span>
         </div>
       </div>
 
       <div className="issue-body">
         <div className="quotes">
-          {issue.quotes.map((q) => (
-            <button key={q.feedback_id} className="quote" onClick={() => onOpenQuote(q.feedback_id)}>
-              “{q.text}”
-              <span className="src">
-                {q.channel.replace(/_/g, " ")}
-                {q.store_name ? ` · ${q.store_name}` : ""} · <span className="mono">{q.feedback_id}</span>
-              </span>
-            </button>
-          ))}
+          {first ? quote(first) : null}
+          {rest.length > 0 && rest.length <= 1 && quote(rest[0])}
+          {rest.length > 1 && (
+            <details className="more-quotes">
+              <summary>
+                {rest.length} more quote{rest.length > 1 ? "s" : ""}
+              </summary>
+              {rest.map(quote)}
+            </details>
+          )}
         </div>
 
         <div className="issue-foot">
@@ -103,4 +117,3 @@ export function IssueRow({
     </article>
   );
 }
-
