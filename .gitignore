@@ -24,3 +24,4 @@ RT-05*.html
 # artefact must both survive a fresh clone.
 R5_project.zip
 *.tsbuildinfo
+*.log
