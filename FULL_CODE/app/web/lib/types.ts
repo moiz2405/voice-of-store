@@ -28,6 +28,8 @@ export type Meta = {
   n_flags: number;
 };
 
+export type Severity = "low" | "medium" | "high" | "critical";
+
 export type Store = {
   store_id: string;
   store_name: string;
@@ -47,7 +49,7 @@ export type Issue = {
   issue_type_id: string;
   issue_type: string;
   owner_function: string;
-  severity: "low" | "medium" | "high" | "critical";
+  severity: Severity;
   policy_floor: string;
   count: number;
   distinct_texts: number;
@@ -56,6 +58,8 @@ export type Issue = {
   trend_ratio: number;
   trend: "up" | "down" | "flat";
   score: number;
+  severity_mix: Record<Severity, number>;
+  history: number[];
   affected_stores: Store[];
   quotes: Quote[];
 };
@@ -70,13 +74,20 @@ export type Emerging = {
   evidence_feedback_ids: string[];
 };
 
+export type Routing = { owner_function: string; count: number };
+
 export type Brief = {
   region: string;
   week: string;
   week_index: number;
   week_start: string;
   week_end: string;
+  week_label: string;
   volume: number;
+  volume_prev: number;
+  volume_history: number[];
+  severity_mix: Record<Severity, number>;
+  routing: Routing[];
   top_issues: Issue[];
   emerging: Emerging[];
 };

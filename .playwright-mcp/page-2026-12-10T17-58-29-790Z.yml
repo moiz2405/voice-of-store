@@ -1,0 +1,7 @@
+- generic [active] [ref=f2e1]:
+  - main [ref=f2e3]:
+    - paragraph [ref=f2e4]: Loading briefs…
+  - generic [ref=f2e7]:
+    - generic [ref=f2e8]: Drag to move the badge to another corner. To move it with a keyboard, open Preferences and choose Position.
+    - button "Open Next.js Dev Tools" [ref=f2e11]
+  - alert [ref=f2e15]

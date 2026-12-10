@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import json
 import os
-from functools import lru_cache
 from typing import Any
 
 import pandas as pd
@@ -36,23 +35,34 @@ app.add_middleware(
 )
 
 
-@lru_cache(maxsize=1)
+_briefs_cache: dict[str, Any] = {"mtime": None, "data": None}
+_feedback_cache: dict[str, Any] = {"mtime": None, "data": None}
+
+
 def briefs() -> dict[str, Any]:
+    """Loaded lazily and reloaded whenever the artefact changes on disk."""
     if not os.path.exists(BRIEFS):
         raise HTTPException(
             status_code=503,
             detail="briefs.json is missing. Run: python FULL_CODE/brief.py --feedback data/feedback.csv",
         )
-    with open(BRIEFS, encoding="utf-8") as fh:
-        return json.load(fh)
+    mtime = os.path.getmtime(BRIEFS)
+    if _briefs_cache["mtime"] != mtime:
+        with open(BRIEFS, encoding="utf-8") as fh:
+            _briefs_cache["data"] = json.load(fh)
+        _briefs_cache["mtime"] = mtime
+    return _briefs_cache["data"]
 
 
-@lru_cache(maxsize=1)
 def feedback() -> pd.DataFrame:
     if not os.path.exists(FEEDBACK):
         raise HTTPException(status_code=503, detail=f"feedback.csv not found at {FEEDBACK}")
-    fb = pd.read_csv(FEEDBACK, parse_dates=["created_at"])
-    return fb.set_index("feedback_id", drop=False)
+    mtime = os.path.getmtime(FEEDBACK)
+    if _feedback_cache["mtime"] != mtime:
+        fb = pd.read_csv(FEEDBACK, parse_dates=["created_at"]).set_index("feedback_id", drop=False)
+        _feedback_cache["data"] = fb
+        _feedback_cache["mtime"] = mtime
+    return _feedback_cache["data"]
 
 
 @app.get("/api/health")
@@ -171,3 +181,4 @@ def summary() -> dict[str, Any]:
         "schema_problems": report.get("schema_problems", []),
         "notes": report.get("notes", []),
     }
+

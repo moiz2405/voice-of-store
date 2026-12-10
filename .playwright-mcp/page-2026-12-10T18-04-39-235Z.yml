@@ -1,0 +1,317 @@
+- generic [ref=f10e1]:
+  - generic [ref=f10e2]:
+    - banner [ref=f10e16]:
+      - generic [ref=f10e17]:
+        - generic [ref=f10e18]:
+          - heading "Voice-of-Store" [level=1] [ref=f10e19]
+          - paragraph [ref=f10e20]: Saffron Retail — weekly regional brief, routing and emerging-issue watchlist, built from 39,769 pieces of store feedback across 60 stores and 26 weeks.
+        - generic [ref=f10e21]:
+          - generic [ref=f10e22]:
+            - generic [ref=f10e23]: Primary score
+            - text: "0.799"
+            - generic [ref=f10e24]: public run · in-sample
+          - generic [ref=f10e25]:
+            - generic [ref=f10e26]: Held-out
+            - text: "0.900"
+            - generic [ref=f10e27]: classification
+          - generic [ref=f10e28]:
+            - generic [ref=f10e29]: Lead
+            - text: "0.500"
+            - generic [ref=f10e30]: +1 week
+    - generic [ref=f10e31]:
+      - generic [ref=f10e32]:
+        - group "Region" [ref=f10e33]:
+          - button "Central" [ref=f10e34] [cursor=pointer]
+          - button "East" [ref=f10e35] [cursor=pointer]
+          - button "North" [ref=f10e36] [cursor=pointer]
+          - button "South" [active] [pressed] [ref=f10e37] [cursor=pointer]
+          - button "West" [ref=f10e38] [cursor=pointer]
+        - generic [ref=f10e39]:
+          - button "Previous week" [ref=f10e40] [cursor=pointer]: ‹
+          - generic [ref=f10e41]:
+            - combobox "Week" [ref=f10e42] [cursor=pointer]:
+              - option "30 Mar – 5 Apr 2026 · W1"
+              - option "6–12 Apr 2026 · W2"
+              - option "13–19 Apr 2026 · W3"
+              - option "20–26 Apr 2026 · W4"
+              - option "27 Apr – 3 May 2026 · W5"
+              - option "4–10 May 2026 · W6"
+              - option "11–17 May 2026 · W7"
+              - option "18–24 May 2026 · W8"
+              - option "25–31 May 2026 · W9"
+              - option "1–7 Jun 2026 · W10"
+              - option "8–14 Jun 2026 · W11"
+              - option "15–21 Jun 2026 · W12"
+              - option "22–28 Jun 2026 · W13"
+              - option "29 Jun – 5 Jul 2026 · W14"
+              - option "6–12 Jul 2026 · W15"
+              - option "13–19 Jul 2026 · W16" [selected]
+              - option "20–26 Jul 2026 · W17"
+              - option "27 Jul – 2 Aug 2026 · W18"
+              - option "3–9 Aug 2026 · W19"
+              - option "10–16 Aug 2026 · W20"
+              - option "17–23 Aug 2026 · W21"
+              - option "24–30 Aug 2026 · W22"
+              - option "31 Aug – 6 Sep 2026 · W23"
+              - option "7–13 Sep 2026 · W24"
+              - option "14–20 Sep 2026 · W25"
+              - option "21–27 Sep 2026 · W26"
+            - generic [aria-hidden]: ▾
+          - button "Next week" [ref=f10e43] [cursor=pointer]: ›
+          - generic [ref=f10e44]: as of Sun 19 Jul
+        - button "Print brief" [ref=f10e45] [cursor=pointer]
+      - generic [ref=f10e46]:
+        - generic [ref=f10e47]:
+          - generic [ref=f10e48]: Records this week
+          - generic [ref=f10e49]:
+            - text: "318"
+            - generic [ref=f10e50]: +16 vs last week
+          - generic [ref=f10e51]: 12-week trend
+        - generic [ref=f10e57]:
+          - generic [ref=f10e58]: Records with an owner
+          - generic [ref=f10e59]: 25380% of volume
+          - generic [ref=f10e60]: praise, chatter, spam excluded
+        - generic [ref=f10e62]:
+          - generic [ref=f10e63]: Emerging flags
+          - generic [ref=f10e64]: 1store-week
+          - generic [ref=f10e65]: at 1 store(s)
+        - generic [ref=f10e67]:
+          - generic [ref=f10e68]: Worst severity
+          - generic [ref=f10e69]:
+            - generic [ref=f10e70]: critical
+            - generic [ref=f10e72]: 3 records
+          - generic [ref=f10e73]: policy floor applied per issue type
+      - generic [ref=f10e75]:
+        - generic [ref=f10e76]:
+          - generic [ref=f10e77]:
+            - heading "Top five issues" [level=2] [ref=f10e78]
+            - generic [ref=f10e79]: ranked by volume × severity × week-on-week trend
+          - article [ref=f10e209]:
+            - generic [ref=f10e210]:
+              - generic [ref=f10e211]: "01"
+              - generic [ref=f10e212]:
+                - heading "Out of stock / empty shelves" [level=3] [ref=f10e213]
+                - generic [ref=f10e214]:
+                  - generic [ref=f10e215]: high
+                  - generic [ref=f10e217]: ·
+                  - generic [ref=f10e218]: Supply Chain
+                  - generic [ref=f10e219]: ·
+                  - generic [ref=f10e220]: IT14
+                  - generic [ref=f10e221]: ·
+                  - generic "5.7% of regional volume" [ref=f10e354]: 5.7%
+                  - generic [ref=f10e226]: ·
+                  - generic [ref=f10e227]: – 0.95×
+              - generic "Last 12 weeks" [ref=f10e228]
+              - generic [ref=f10e233]:
+                - generic [ref=f10e234]: "18"
+                - text: no change
+            - generic [ref=f10e235]:
+              - generic [ref=f10e236]:
+                - 'button "“Note: GRN la rava 2 kg varala, OOS” staff shift note · Saffron Express Fairlands · FB-A8VMUF82" [ref=f10e355] [cursor=pointer]':
+                  - text: "“Note: GRN la rava 2 kg varala, OOS”"
+                  - generic [ref=f10e356]: staff shift note · Saffron Express Fairlands · FB-A8VMUF82
+                - button "“fyi dc la irundhu ketchup supply kammi, shelf kaaali, 2nd time this wk” staff shift note · Saffron Hyper Anna Nagar · FB-Y9Z56FO0" [ref=f10e357] [cursor=pointer]:
+                  - text: “fyi dc la irundhu ketchup supply kammi, shelf kaaali, 2nd time this wk”
+                  - generic [ref=f10e358]: staff shift note · Saffron Hyper Anna Nagar · FB-Y9Z56FO0
+              - generic [ref=f10e241]:
+                - generic [ref=f10e242]:
+                  - generic [ref=f10e359]: Hyper Gandhipuram · Hyper · 4
+                  - generic [ref=f10e360]: Hyper Whitefield · Hyper · 4
+                  - generic [ref=f10e361]: Market Velachery · Market · 3
+                - generic "Severity mix of this week's records" [ref=f10e246]: severity
+          - article [ref=f10e362]:
+            - generic [ref=f10e363]:
+              - generic [ref=f10e364]: "02"
+              - generic [ref=f10e365]:
+                - heading "Wrong or missing items in online order" [level=3] [ref=f10e366]
+                - generic [ref=f10e367]:
+                  - generic [ref=f10e368]: high
+                  - generic [ref=f10e370]: ·
+                  - generic [ref=f10e371]: Supply Chain
+                  - generic [ref=f10e372]: ·
+                  - generic [ref=f10e373]: IT24
+                  - generic [ref=f10e374]: ·
+                  - generic "5.7% of regional volume" [ref=f10e375]: 5.7%
+                  - generic [ref=f10e379]: ·
+                  - generic [ref=f10e380]: ▼ 0.61×
+              - generic "Last 12 weeks" [ref=f10e381]
+              - generic [ref=f10e386]:
+                - generic [ref=f10e387]: "18"
+                - text: −10 vs last wk
+            - generic [ref=f10e388]:
+              - generic [ref=f10e389]:
+                - 'button "“sm note: wrong substitution in online order, cust angry, minor” staff shift note · Saffron Hyper Kukatpally · FB-O6ZT1AMR" [ref=f10e390] [cursor=pointer]':
+                  - text: "“sm note: wrong substitution in online order, cust angry, minor”"
+                  - generic [ref=f10e391]: staff shift note · Saffron Hyper Kukatpally · FB-O6ZT1AMR
+                - 'button "“CLOSING: 5 ONLINE ORDER LA ITEMS MISSINNG AH PACK AAGIDUCHU, CUST CALLS, CUST THREATENING TO POST ONLINE, PLS ACT” staff shift note · Saffron Hyper Gandhipuram · FB-I17C84GJ" [ref=f10e392] [cursor=pointer]':
+                  - text: "“CLOSING: 5 ONLINE ORDER LA ITEMS MISSINNG AH PACK AAGIDUCHU, CUST CALLS, CUST THREATENING TO POST ONLINE, PLS ACT”"
+                  - generic [ref=f10e393]: staff shift note · Saffron Hyper Gandhipuram · FB-I17C84GJ
+              - generic [ref=f10e394]:
+                - generic [ref=f10e395]:
+                  - generic [ref=f10e396]: Hyper Gandhipuram · Hyper · 7
+                  - generic [ref=f10e397]: Hyper Anna Nagar · Hyper · 3
+                  - generic [ref=f10e398]: Market RS Puram · Market · 2
+                - generic "Severity mix of this week's records" [ref=f10e399]: severity
+          - article [ref=f10e405]:
+            - generic [ref=f10e406]:
+              - generic [ref=f10e407]: "03"
+              - generic [ref=f10e408]:
+                - heading "Billing error at counter (double scan, wrong weight/qty)" [level=3] [ref=f10e409]
+                - generic [ref=f10e410]:
+                  - generic [ref=f10e411]: high
+                  - generic [ref=f10e413]: ·
+                  - generic [ref=f10e414]: Store Ops
+                  - generic [ref=f10e415]: ·
+                  - generic [ref=f10e416]: IT30
+                  - generic [ref=f10e417]: ·
+                  - generic "4.4% of regional volume" [ref=f10e418]: 4.4%
+                  - generic [ref=f10e422]: ·
+                  - generic [ref=f10e423]: ▲ 1.21×
+              - generic "Last 12 weeks" [ref=f10e424]
+              - generic [ref=f10e429]:
+                - generic [ref=f10e430]: "14"
+                - text: +3 vs last wk
+            - generic [ref=f10e431]:
+              - generic [ref=f10e432]:
+                - button "“Saffron mela thirupthi illa. Ovvoru dhadavaiyum billing la thappu. Nandri. Unga Fairlands branch la nadandhadhu.” online review · Saffron Express Fairlands · FB-JTPY2Z0T" [ref=f10e433] [cursor=pointer]:
+                  - text: “Saffron mela thirupthi illa. Ovvoru dhadavaiyum billing la thappu. Nandri. Unga Fairlands branch la nadandhadhu.”
+                  - generic [ref=f10e434]: online review · Saffron Express Fairlands · FB-JTPY2Z0T
+                - 'button "“Agent: vanakkam saffron retail customer care naan priya pesuren ungalukku enna help venum Customer: veetla vandhu bill check panninen detergent rendu dhadava rs 1820 extra management ku kavalaye illa Agent: stor location...” call centre ticket · Saffron Market KK Nagar · FB-AFEQKLHK" [ref=f10e435] [cursor=pointer]':
+                  - text: "“Agent: vanakkam saffron retail customer care naan priya pesuren ungalukku enna help venum Customer: veetla vandhu bill check panninen detergent rendu dhadava rs 1820 extra management ku kavalaye illa Agent: stor location...”"
+                  - generic [ref=f10e436]: call centre ticket · Saffron Market KK Nagar · FB-AFEQKLHK
+              - generic [ref=f10e437]:
+                - generic [ref=f10e438]:
+                  - generic [ref=f10e439]: Market KK Nagar · Market · 5
+                  - generic [ref=f10e440]: Hyper Whitefield · Hyper · 3
+                  - generic [ref=f10e441]: Express Fairlands · Express · 2
+                - generic "Severity mix of this week's records" [ref=f10e442]: severity
+          - article [ref=f10e448]:
+            - generic [ref=f10e449]:
+              - generic [ref=f10e450]: "04"
+              - generic [ref=f10e451]:
+                - heading "Refund / return not processed" [level=3] [ref=f10e452]
+                - generic [ref=f10e453]:
+                  - generic [ref=f10e454]: high
+                  - generic [ref=f10e456]: ·
+                  - generic [ref=f10e457]: Digital
+                  - generic [ref=f10e458]: ·
+                  - generic [ref=f10e459]: IT28
+                  - generic [ref=f10e460]: ·
+                  - generic "4.1% of regional volume" [ref=f10e461]: 4.1%
+                  - generic [ref=f10e465]: ·
+                  - generic [ref=f10e466]: ▲ 1.37×
+              - generic "Last 12 weeks" [ref=f10e467]
+              - generic [ref=f10e472]:
+                - generic [ref=f10e473]: "13"
+                - text: +4 vs last wk
+            - generic [ref=f10e474]:
+              - generic [ref=f10e475]:
+                - 'button "“Agent: good morning saffron customer care amit speaking Customer: returned ghee at the store re fund still not received Agent: can you please share the oder number Customer: my number is [PHONE] the KK [inaudible] nagar ...” call centre ticket · Saffron Market KK Nagar · FB-I7GUZF9I" [ref=f10e476] [cursor=pointer]':
+                  - text: "“Agent: good morning saffron customer care amit speaking Customer: returned ghee at the store re fund still not received Agent: can you please share the oder number Customer: my number is [PHONE] the KK [inaudible] nagar ...”"
+                  - generic [ref=f10e477]: call centre ticket · Saffron Market KK Nagar · FB-I7GUZF9I
+                - button "“Mosamaana experience. Unga refund process oru comedy. Romba erichal ah irukku. Konjam kavaniyunga. 😤 Unga Mylapore branch la nadandhadhu.” online review · Saffron Express Mylapore · FB-JS7D8QRP" [ref=f10e478] [cursor=pointer]:
+                  - text: “Mosamaana experience. Unga refund process oru comedy. Romba erichal ah irukku. Konjam kavaniyunga. 😤 Unga Mylapore branch la nadandhadhu.”
+                  - generic [ref=f10e479]: online review · Saffron Express Mylapore · FB-JS7D8QRP
+              - generic [ref=f10e480]:
+                - generic [ref=f10e481]:
+                  - generic [ref=f10e482]: Hyper Kukatpally · Hyper · 4
+                  - generic [ref=f10e483]: Express Mylapore · Express · 2
+                  - generic [ref=f10e484]: Hyper Anna Nagar · Hyper · 2
+                - generic "Severity mix of this week's records" [ref=f10e485]: severity
+          - article [ref=f10e491]:
+            - generic [ref=f10e492]:
+              - generic [ref=f10e493]: "05"
+              - generic [ref=f10e494]:
+                - heading "Long checkout queue / slow billing" [level=3] [ref=f10e495]
+                - generic [ref=f10e496]:
+                  - generic [ref=f10e497]: high
+                  - generic [ref=f10e499]: ·
+                  - generic [ref=f10e500]: Store Ops
+                  - generic [ref=f10e501]: ·
+                  - generic [ref=f10e502]: IT01
+                  - generic [ref=f10e503]: ·
+                  - generic "4.1% of regional volume" [ref=f10e504]: 4.1%
+                  - generic [ref=f10e508]: ·
+                  - generic [ref=f10e509]: – 0.88×
+              - generic "Last 12 weeks" [ref=f10e510]
+              - generic [ref=f10e515]:
+                - generic [ref=f10e516]: "13"
+                - text: −1 vs last wk
+            - generic [ref=f10e517]:
+              - generic [ref=f10e518]:
+                - button "“the queues in this store r never ending. third complaint this month and still nothing is fixed. totally disappointed. never coming back. hope management takes actionnn.” online review · Saffron Market Edappally · FB-P027BMCA" [ref=f10e519] [cursor=pointer]:
+                  - text: “the queues in this store r never ending. third complaint this month and still nothing is fixed. totally disappointed. never coming back. hope management takes actionnn.”
+                  - generic [ref=f10e520]: online review · Saffron Market Edappally · FB-P027BMCA
+                - button "“Sad to write this. Queue at the billing counter was crazy around 7 in the evening, 3 counters working and the rest empty. Billing took forever last Saturday, the cashier at counter 9 was scanning one item at a time. Tota...” online review · Saffron Hyper Anna Nagar · FB-GEZSZIQY" [ref=f10e521] [cursor=pointer]:
+                  - text: “Sad to write this. Queue at the billing counter was crazy around 7 in the evening, 3 counters working and the rest empty. Billing took forever last Saturday, the cashier at counter 9 was scanning one item at a time. Tota...”
+                  - generic [ref=f10e522]: online review · Saffron Hyper Anna Nagar · FB-GEZSZIQY
+              - generic [ref=f10e523]:
+                - generic [ref=f10e524]:
+                  - generic [ref=f10e525]: Hyper Anna Nagar · Hyper · 3
+                  - generic [ref=f10e526]: Hyper Kukatpally · Hyper · 2
+                  - generic [ref=f10e527]: Market KK Nagar · Market · 2
+                - generic "Severity mix of this week's records" [ref=f10e528]: severity
+        - generic [ref=f10e294]:
+          - generic [ref=f10e295]:
+            - generic [ref=f10e296]:
+              - heading "Emerging this week" [level=2] [ref=f10e297]
+              - generic [ref=f10e298]: "1"
+            - paragraph [ref=f10e299]: Small in absolute volume, rising fast at one store. Each flag cites at least two records from that store and week.
+            - generic [ref=f10e534]:
+              - generic [ref=f10e535]:
+                - heading "Refrigeration / cold-chain failure" [level=3] [ref=f10e536]
+                - generic [ref=f10e537]: 27%
+              - generic [ref=f10e538]: Saffron Market RS Puram · Store Ops
+              - generic [ref=f10e541]:
+                - button "FB-83WQ2W6O" [ref=f10e542] [cursor=pointer]
+                - button "FB-4LRZS6G3" [ref=f10e543] [cursor=pointer]
+                - button "FB-SLLDFITU" [ref=f10e544] [cursor=pointer]
+                - button "FB-YO5C7B8O" [ref=f10e545] [cursor=pointer]
+                - button "FB-PNKAE8GB" [ref=f10e546] [cursor=pointer]
+          - generic [ref=f10e301]:
+            - generic [ref=f10e302]:
+              - heading "Routed to functions" [level=2] [ref=f10e303]
+              - generic [ref=f10e304]: "253"
+            - paragraph [ref=f10e305]: Records in this region-week that carry an owning function (praise, chatter and spam excluded).
+            - generic [ref=f10e306]:
+              - generic [ref=f10e307]:
+                - generic [ref=f10e308]: Store Ops
+                - generic [ref=f10e311]: "82"
+              - generic [ref=f10e312]:
+                - generic [ref=f10e313]: Supply Chain
+                - generic [ref=f10e316]: "68"
+              - generic [ref=f10e317]:
+                - generic [ref=f10e318]: Digital
+                - generic [ref=f10e321]: "42"
+              - generic [ref=f10e322]:
+                - generic [ref=f10e323]: Merchandising
+                - generic [ref=f10e326]: "40"
+              - generic [ref=f10e327]:
+                - generic [ref=f10e328]: HR
+                - generic [ref=f10e331]: "21"
+          - generic [ref=f10e343]:
+            - generic [ref=f10e344]:
+              - heading "Precision statement" [level=2] [ref=f10e345]
+              - generic [ref=f10e346]: in-sample
+            - generic [ref=f10e347]:
+              - generic [ref=f10e348]:
+                - generic [ref=f10e349]: 99.9%
+                - generic [ref=f10e350]: of 1,777 records marked actionable are truly actionable
+              - generic [ref=f10e351]:
+                - generic [ref=f10e352]: 100.0%
+                - generic [ref=f10e353]: of 448 marked actionable and high/critical
+          - group [ref=f10e332]:
+            - generic "What this system cannot see +" [ref=f10e333] [cursor=pointer]
+    - contentinfo [ref=f10e334]:
+      - generic [ref=f10e335]:
+        - generic [ref=f10e336]:
+          - heading "Escalation rule" [level=4] [ref=f10e337]
+          - paragraph [ref=f10e338]: critical -> region head + owning function head immediately (same day); high -> owning function owner within 48 hours; medium -> weekly function review; low -> store manager queue; NI01-NI03 (praise, general comment, spam) are never routed.
+          - paragraph [ref=f10e339]: Artefacts generated 2026-12-10T18:00:18+00:00 · 39,769 feedback rows (32,422 attributed to a store) · 60 stores · 78 flags · API http://127.0.0.1:8000
+        - generic [ref=f10e340]:
+          - heading "How to read this page" [level=4] [ref=f10e341]
+          - paragraph [ref=f10e342]: Every issue card shows this week's count, a 12-week sparkline, the share of regional volume and the change against last week. Emerging flags are the ones that are small but rising at a single store; each cites the records it is based on.
+  - generic [ref=f10e7]:
+    - generic [ref=f10e8]: Drag to move the badge to another corner. To move it with a keyboard, open Preferences and choose Position.
+    - button "Open Next.js Dev Tools" [ref=f10e11]
+  - alert [ref=f10e15]

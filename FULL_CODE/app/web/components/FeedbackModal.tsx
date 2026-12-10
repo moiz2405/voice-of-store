@@ -6,7 +6,7 @@ export function FeedbackModal({ row, onClose }: { row: FeedbackRow | null; onClo
   if (!row) return null;
   return (
     <div className="modal-backdrop" onClick={onClose} role="presentation">
-      <div className="modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+      <div className="modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Source record">
         <h3>Source record</h3>
         <dl>
           <dt>feedback_id</dt>
@@ -21,9 +21,11 @@ export function FeedbackModal({ row, onClose }: { row: FeedbackRow | null; onClo
           <dd>{row.rating ?? "—"}</dd>
         </dl>
         <div className="text">{row.text}</div>
-        <button className="close" onClick={onClose}>
-          Close
-        </button>
+        <div className="modal-actions">
+          <button className="btn btn-secondary" onClick={onClose}>
+            Close
+          </button>
+        </div>
       </div>
     </div>
   );

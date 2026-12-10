@@ -63,7 +63,7 @@ def _quotes(df: pd.DataFrame, stores: pd.DataFrame, k: int = QUOTES) -> list[dic
                 "channel": row.channel,
                 "store_id": row.store_att,
                 "store_name": stores.set_index("store_id").store_name.get(row.store_att, ""),
-                "text": " ".join(str(row.text).split())[:300],
+                "text": " ".join(str(row.text).split())[:220] + ("..." if len(str(row.text)) > 220 else ""),
             }
         )
         if len(picked) >= k:
@@ -97,11 +97,30 @@ def build(feedback_path: str, out_path: str, predictions_path: str | None = None
     # region-week totals give the normalisation denominator
     region_vol = fb.groupby(["region", "week_start"]).size().rename("volume")
     weeks = pack["weeks"].sort_values("week_start")
+    week_starts = list(weeks.week_start)
+    # per (region, week, type) counts, used for the sparklines
+    hist = fb.groupby(["region", "week_start", "issue_type_id"]).size()
+    owner_of = dict(zip(taxonomy.index, taxonomy.owner_function))
+
+    def series(region: str, itype: str, upto: int, span: int = 12) -> list[int]:
+        lo = max(0, upto - span + 1)
+        return [int(hist.get((region, week_starts[i], itype), 0)) for i in range(lo, upto + 1)]
+
+    def volume_series(region: str, upto: int, span: int = 12) -> list[int]:
+        lo = max(0, upto - span + 1)
+        return [int(region_vol.get((region, week_starts[i]), 0)) for i in range(lo, upto + 1)]
+
+    def label(wk) -> str:
+        a, b = wk.week_start.date(), wk.week_end.date()
+        if a.month == b.month:
+            return f"{a.day}\u2013{b.day} {b:%b %Y}"
+        return f"{a.day} {a:%b}\u2013{b.day} {b:%b %Y}"
 
     briefs: dict[str, dict[str, dict]] = {r: {} for r in regions}
     for wk in weeks.itertuples():
         week_fb = fb[fb["week_start"] == wk.week_start]
         prev_week = fb[fb["week_index"] == wk.week_index - 1]
+        idx = int(wk.week_index) - 1
         for region in regions:
             cur = week_fb[week_fb["region"] == region]
             if cur.empty:
@@ -125,6 +144,7 @@ def build(feedback_path: str, out_path: str, predictions_path: str | None = None
                 score = share * 1000 * SEV_WEIGHT.get(severity, 1.0) * (1 + np.log1p(max(trend_ratio, 0.1)))
                 cell = cur[cur["issue_type_id"] == itype]
                 by_store = cell.groupby("store_att").size().sort_values(ascending=False)
+                mix = cell["severity"].value_counts().to_dict()
                 rows.append(
                     {
                         "issue_type_id": itype,
@@ -139,6 +159,8 @@ def build(feedback_path: str, out_path: str, predictions_path: str | None = None
                         "trend_ratio": round(float(trend_ratio), 2),
                         "trend": "up" if trend_ratio > 1.15 else ("down" if trend_ratio < 0.87 else "flat"),
                         "score": round(float(score), 2),
+                        "severity_mix": {s: int(mix.get(s, 0)) for s in SEVERITIES},
+                        "history": series(region, itype, idx),
                         "affected_stores": [
                             {
                                 "store_id": sid,
@@ -154,6 +176,18 @@ def build(feedback_path: str, out_path: str, predictions_path: str | None = None
                 )
             rows.sort(key=lambda r: r["score"], reverse=True)
             top = rows[:TOP_ISSUES]
+
+            routing: dict[str, int] = {}
+            for itype, n in cnt.items():
+                if itype.startswith("NI"):
+                    continue
+                owner = owner_of.get(itype, "Unassigned")
+                routing[owner] = routing.get(owner, 0) + int(n)
+            routing_rows = sorted(
+                ({"owner_function": k, "count": v} for k, v in routing.items()),
+                key=lambda r: r["count"], reverse=True,
+            )
+            week_mix = cur["severity"].value_counts().to_dict()
 
             wk_str = wk.week_start.date().isoformat()
             wk_flags = flags[flags["as_of_week_start"] == wk.week_start] if len(flags) else flags
@@ -176,7 +210,12 @@ def build(feedback_path: str, out_path: str, predictions_path: str | None = None
                 "week_index": int(wk.week_index),
                 "week_start": wk_str,
                 "week_end": wk.week_end.date().isoformat(),
+                "week_label": label(wk),
                 "volume": int(vol),
+                "volume_prev": int(len(prev)),
+                "volume_history": volume_series(region, idx),
+                "severity_mix": {s: int(week_mix.get(s, 0)) for s in SEVERITIES},
+                "routing": routing_rows,
                 "top_issues": top,
                 "emerging": emerging,
             }
@@ -246,3 +285,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
