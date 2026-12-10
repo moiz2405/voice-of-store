@@ -1,0 +1,8 @@
+# Keep the submission files byte-stable across platforms: the organisers diff
+# our flags against what the detector produces, and a CRLF rewrite would break that.
+* text=auto
+submission/*.csv text eol=lf
+submission/detector_cmd.txt text eol=lf
+FULL_CODE/artifacts/*.json text eol=lf
+FULL_CODE/artifacts/*.joblib binary
+FULL_CODE/app/web/package-lock.json text eol=lf

@@ -1,0 +1,24 @@
+# pack data and environment (see README for where to put the data)
+data/
+data_pack/
+.env
+.venv/
+venv/
+node_modules/
+.next/
+out/
+__pycache__/
+*.pyc
+.pytest_cache/
+score.json
+week_*.csv
+week.csv
+pipeline.log
+injector.log
+tcat.log
+tmp/
+R5-datasets.zip
+RT-05*.html
+# NOTE: deliberately NOT ignoring *.csv at the top level, and NOT ignoring
+# FULL_CODE/artifacts/ — the committed submission/ files and the model
+# artefact must both survive a fresh clone.

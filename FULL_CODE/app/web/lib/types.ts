@@ -1,0 +1,145 @@
+export type Week = {
+  week_index: number;
+  week_start: string;
+  week_end: string;
+  labelled_period: string;
+};
+
+export type TaxonomyEntry = {
+  issue_type: string;
+  owner_function: string;
+  policy_severity_floor: string;
+};
+
+export type Meta = {
+  generated_at: string;
+  counts: { feedback: number; feedback_total: number; stores: number; weeks: number; flags: number };
+  weeks: Week[];
+  regions: string[];
+  taxonomy: Record<string, TaxonomyEntry>;
+  escalation_rule: string;
+  limitations: string[];
+  precision_statement: {
+    actionable_claims: number;
+    actionable_precision: number | null;
+    actionable_high_critical_claims: number;
+    actionable_high_critical_precision: number | null;
+  } | null;
+  n_flags: number;
+};
+
+export type Store = {
+  store_id: string;
+  store_name: string;
+  format: string;
+  count: number;
+};
+
+export type Quote = {
+  feedback_id: string;
+  channel: string;
+  store_id: string;
+  store_name: string;
+  text: string;
+};
+
+export type Issue = {
+  issue_type_id: string;
+  issue_type: string;
+  owner_function: string;
+  severity: "low" | "medium" | "high" | "critical";
+  policy_floor: string;
+  count: number;
+  distinct_texts: number;
+  share: number;
+  count_prev_week: number;
+  trend_ratio: number;
+  trend: "up" | "down" | "flat";
+  score: number;
+  affected_stores: Store[];
+  quotes: Quote[];
+};
+
+export type Emerging = {
+  store_id: string;
+  store_name: string;
+  issue_type_id: string;
+  issue_type: string;
+  owner_function: string;
+  confidence: number;
+  evidence_feedback_ids: string[];
+};
+
+export type Brief = {
+  region: string;
+  week: string;
+  week_index: number;
+  week_start: string;
+  week_end: string;
+  volume: number;
+  top_issues: Issue[];
+  emerging: Emerging[];
+};
+
+export type FeedbackRow = {
+  feedback_id: string;
+  channel: string;
+  created_at: string;
+  store_id: string | null;
+  rating: number | null;
+  text: string;
+};
+
+export type Summary = {
+  primary_score: number;
+  model?: {
+    n_train?: number;
+    holdout_metrics?: {
+      n_train: number;
+      n_test: number;
+      issue_macro_f1: number;
+      severity_weighted_f1: number;
+      severity_floor_weighted_f1: number;
+      actionable_f1: number;
+      composite: number;
+    };
+    note?: string;
+  };
+  classification: {
+    n_scored: number;
+    issue_macro_f1: number;
+    severity_weighted_f1: number;
+    actionable_f1: number;
+    classification: number;
+    precision_statement: {
+      actionable_claims: number;
+      actionable_precision: number | null;
+      actionable_high_critical_claims: number;
+      actionable_high_critical_precision: number | null;
+    };
+  };
+  lead: {
+    incidents?: Array<{
+      incident_id: string;
+      issue_type_id: string;
+      onset_week_start: string;
+      naive_detect_week_start: string;
+      our_detect_week_start: string | null;
+      lead_weeks: number;
+      incident_score: number;
+    }>;
+    avg_flags_per_week?: number;
+    flood_factor?: number;
+    lead_score?: number;
+    note?: string;
+  };
+  evidence: {
+    n_flags: number;
+    n_valid: number;
+    flag_precision: number | null;
+    n_flags_in_scored_half: number;
+    n_valid_in_scored_half: number;
+  };
+  schema_problems: string[];
+  notes: string[];
+};

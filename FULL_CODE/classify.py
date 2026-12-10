@@ -1,0 +1,180 @@
+"""Issue type / severity / actionable classifier for R5.
+
+Chosen by measurement on a fixed forward holdout (weeks 1-10 -> 11-13), see
+``FULL_CODE/tests/tune_issue*.py``:
+
+* features: TF-IDF word(1,2) + char_wb(2,5) over the feedback text only. Metadata
+  (channel, rating, length, store flags) measurably *hurt* macro-F1 (0.845 vs 0.890),
+  because the text already encodes the channel and the raw metadata columns swamp the
+  sparse norms. They are therefore not used.
+* C = 24 issue, 8 severity, 8 actionable.
+* severity is post-processed with the taxonomy's policy floor, exactly as the labels
+  were produced, and harm cues promote high -> critical inside the risky types.
+
+    python FULL_CODE/classify.py --feedback data/feedback.csv --train
+    python FULL_CODE/classify.py --feedback data/feedback.csv --out submission/R5_predictions.csv
+"""
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+
+import joblib
+import numpy as np
+import pandas as pd
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import f1_score
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from FULL_CODE.utils.core import SEV_ORDER, attribute_stores, attach_weeks, load_pack
+from FULL_CODE.utils.features import RISK_CUES, fit_features, transform_features
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ARTIFACT = os.path.join(HERE, "artifacts", "r5_clf.joblib")
+ACTIONABLE_THRESHOLD = 0.5
+CRITICAL_TYPES = ["IT04", "IT06", "IT08", "IT10", "IT16", "IT17", "IT18"]
+C_ISSUE, C_SEVERITY, C_ACTIONABLE = 24, 8, 8
+
+
+def prepare(pack: dict) -> pd.DataFrame:
+    fb = attach_weeks(pack["feedback"], pack["weeks"])
+    return attribute_stores(fb, pack["stores"])
+
+
+def apply_floor(severity: str, issue_type: str, taxonomy: pd.DataFrame) -> str:
+    """severity = max(policy floor, impact) -- the label rule, in code."""
+    row = taxonomy.loc[taxonomy.issue_type_id == issue_type, "policy_severity_floor"]
+    floor = row.iloc[0] if len(row) else "low"
+    return severity if SEV_ORDER[severity] >= SEV_ORDER[floor] else floor
+
+
+def resolve(issue, sev_impact, act_prob, df, taxonomy, threshold=ACTIONABLE_THRESHOLD):
+    sev = np.array([apply_floor(s, i, taxonomy) for s, i in zip(sev_impact, issue)])
+    act = (act_prob >= threshold).astype(int)
+    act = np.where(np.isin(issue, ["NI01", "NI02", "NI03"]), 0, act)
+    cue = df["text_norm"].str.contains(RISK_CUES).to_numpy()
+    sev = np.where(cue & (sev == "high") & np.isin(issue, CRITICAL_TYPES), "critical", sev)
+    return sev, act
+
+
+def _fit(X, y, C):
+    return LogisticRegression(C=C, max_iter=2000, class_weight="balanced").fit(X, y)
+
+
+def train(pack: dict, verbose: bool = True) -> dict:
+    fb = prepare(pack)
+    df = pack["labels"].merge(fb, on="feedback_id", how="left", validate="one_to_one")
+    if df["text_norm"].isna().any():
+        raise ValueError("labels reference feedback_ids missing from feedback.csv")
+    feats = fit_features(fb["text_norm"])
+    X = transform_features(feats, df)
+
+    # ---- forward holdout gate ------------------------------------------------
+    tr = (df["week_index"] <= 10).to_numpy()
+    te = ~tr
+    metrics = {}
+    if tr.sum() > 100 and te.sum() > 100:
+        sub = X[te]
+        clf_i = _fit(X[tr], df["issue_type_id"][tr], C_ISSUE)
+        issue_p = clf_i.predict(sub)
+        sev_i = _fit(X[tr], df["severity"][tr], C_SEVERITY).predict(sub)
+        act_p = _fit(X[tr], df["actionable"][tr].astype(int), C_ACTIONABLE).predict_proba(sub)[:, 1]
+        sev_p, act_g = resolve(issue_p, sev_i, act_p, df[te], pack["taxonomy"])
+        y_i, y_s, y_a = df["issue_type_id"][te], df["severity"][te], df["actionable"][te].astype(int)
+        metrics = {
+            "n_train": int(tr.sum()),
+            "n_test": int(te.sum()),
+            "issue_macro_f1": float(f1_score(y_i, issue_p, average="macro")),
+            "severity_weighted_f1": float(f1_score(y_s, sev_i, average="weighted")),
+            "severity_floor_weighted_f1": float(f1_score(y_s, sev_p, average="weighted")),
+            "actionable_f1": float(f1_score(y_a, act_g, average="binary")),
+        }
+        metrics["composite"] = (
+            0.5 * metrics["issue_macro_f1"]
+            + 0.25 * metrics["severity_floor_weighted_f1"]
+            + 0.25 * metrics["actionable_f1"]
+        )
+
+    # ---- final model on all public labels ------------------------------------
+    models = {
+        "clf_issue": _fit(X, df["issue_type_id"], C_ISSUE),
+        "clf_sev": _fit(X, df["severity"], C_SEVERITY),
+        "clf_act": _fit(X, df["actionable"].astype(int), C_ACTIONABLE),
+    }
+    artifact = {
+        "version": 2,
+        "features": feats,
+        **models,
+        "classes": models["clf_issue"].classes_.tolist(),
+        "threshold": ACTIONABLE_THRESHOLD,
+        "holdout_metrics": metrics,
+        "n_train": int(len(df)),
+    }
+    os.makedirs(os.path.dirname(ARTIFACT), exist_ok=True)
+    joblib.dump(artifact, ARTIFACT, compress=3)
+    if verbose:
+        print(f"model -> {ARTIFACT} ({os.path.getsize(ARTIFACT)/1e6:.1f} MB)")
+        if metrics:
+            print(
+                f"forward holdout (n={metrics['n_test']}): "
+                f"issue {metrics['issue_macro_f1']:.4f} | severity {metrics['severity_floor_weighted_f1']:.4f} | "
+                f"actionable {metrics['actionable_f1']:.4f} | composite {metrics['composite']:.4f}"
+            )
+    return artifact
+
+
+def load(path: str = ARTIFACT) -> dict:
+    if not os.path.exists(path):
+        raise FileNotFoundError(
+            f"model artifact missing: {path}\n"
+            f"fix: python FULL_CODE/classify.py --feedback data/feedback.csv --train"
+        )
+    return joblib.load(path)
+
+
+def predict(pack: dict, model: dict | None = None, fb: pd.DataFrame | None = None) -> pd.DataFrame:
+    """Label every row. The issue-type probability matrix is returned in ``.attrs['proba']``."""
+    model = model or load()
+    fb = prepare(pack) if fb is None else fb
+    X = transform_features(model["features"], fb)
+    proba = model["clf_issue"].predict_proba(X)
+    classes = np.asarray(model["classes"])
+    issue = classes[proba.argmax(1)]
+    sev_i = model["clf_sev"].predict(X)
+    act_p = model["clf_act"].predict_proba(X)[:, 1]
+    sev, act = resolve(issue, sev_i, act_p, fb, pack["taxonomy"], model.get("threshold", ACTIONABLE_THRESHOLD))
+
+    out = pd.DataFrame(
+        {
+            "feedback_id": fb["feedback_id"].to_numpy(),
+            "issue_type_id": issue,
+            "severity": sev,
+            "actionable": act,
+            "confidence": proba.max(1),
+        },
+        index=fb.index,
+    )
+    out.attrs["proba"] = pd.DataFrame(proba, columns=classes, index=fb.index)
+    return out
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--feedback", default="data/feedback.csv")
+    ap.add_argument("--out")
+    ap.add_argument("--train", action="store_true")
+    args = ap.parse_args()
+    pack = load_pack(args.feedback)
+    if args.train or not os.path.exists(ARTIFACT):
+        train(pack)
+    if args.out:
+        preds = predict(pack)
+        os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
+        preds[["feedback_id", "issue_type_id", "severity", "actionable"]].to_csv(args.out, index=False)
+        print(f"wrote {len(preds)} predictions -> {args.out}")
+
+
+if __name__ == "__main__":
+    main()
