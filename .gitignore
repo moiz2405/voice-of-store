@@ -25,3 +25,4 @@ RT-05*.html
 R5_project.zip
 *.tsbuildinfo
 *.log
+.playwright-mcp/
