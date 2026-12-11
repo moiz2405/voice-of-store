@@ -77,7 +77,7 @@ export function IssueDetail({
           </div>
           <div className="mixgrid">
             {ORDER.map((k) => (
-              <div className="row" key={k}>
+              <div className="row-s" key={k}>
                 <span className={`sw ${k}`} />
                 <span className="name">{LABEL[k]}</span>
                 <span className="val">{issue.severity_mix?.[k] ?? 0}</span>
@@ -122,3 +122,4 @@ export function IssueDetail({
     </div>
   );
 }
+

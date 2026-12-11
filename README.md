@@ -34,22 +34,18 @@ half, where it exercises exactly one incident.
 
 ![Voice-of-Store dashboard](FULL_CODE/docs/dashboard-south-week16.png)
 
-*South region, week 16 (2026-07-13).* The watchlist flag is the refrigeration incident at **Saffron Market RS
-Puram** — the same store-week the analysis found independently. Clicking an issue opens its detail dialog (12-week
-chart, severity mix, affected stores, every quote); clicking a quote or evidence chip opens the source record —
-here a staff shift note: "fyi dairy chiller warm in night shift, temp log nt filled, curd sour".
+*South region, week 16 (2026-07-13).* One card answers the week's question — **Out of stock / empty shelves**,
+18 reports, 5.7% of the region, owner Supply Chain — followed by the rest of the queue, the watchlist, where the
+work lands and what happens next. The watchlist flag is the refrigeration incident at **Saffron Market RS Puram**,
+the same store-week the analysis found independently.
 
-The page reads top-down: region and week, four headline numbers, this week's five priorities as cards, then the
-watchlist, the severity split, the workload by team and how much to trust the labels. `Ctrl/Cmd-P` prints it as the
-one-page regional brief.
+Everything deeper is one click away: an issue opens its detail dialog (12-week chart, severity split, stores, every
+quote); a quote or evidence chip opens the source record — here a staff shift note: "fyi dairy chiller warm in
+night shift, temp log nt filled, curd sour"; the Model chip opens the scoring method and its limits. `Ctrl/Cmd-P`
+prints the one-page regional brief.
 
 **Interaction details** — deep links (`?region=South&week=2026-07-13`), `←/→` to step weeks, `Esc` to close dialogs,
-copy-link, a team filter on the priorities, sparkline tooltips, and a **Method** dialog with the scoring formulas,
-the held-out model card, the detector design and the honest limits.
-
-The interface follows the design system in [`FULL_CODE/docs/UI.md`](FULL_CODE/docs/UI.md): white cards on warm
-paper, a single teal accent for the things you should act on, colour reserved for severity and trend, and every
-number paired with a sparkline, bar or meter.
+copy-link, sparkline tooltips, and a team/section layout that keeps the first screen to roughly a dozen numbers.
 
 ---
 

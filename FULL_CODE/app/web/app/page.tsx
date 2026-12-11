@@ -2,20 +2,17 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, API_BASE } from "@/lib/api";
-import type { Brief, FeedbackRow, Issue, Meta, Severity, Summary } from "@/lib/types";
-import { IssueCard } from "@/components/IssueCard";
+import type { Brief, FeedbackRow, Issue, Meta, Summary } from "@/lib/types";
+import { PriorityHero } from "@/components/PriorityHero";
+import { IssueRow } from "@/components/IssueRow";
+import { WatchList } from "@/components/WatchList";
+import { TeamBar } from "@/components/TeamBar";
+import { NextSteps } from "@/components/NextSteps";
 import { IssueDetail } from "@/components/IssueDetail";
-import { EmergingPanel } from "@/components/EmergingPanel";
-import { RoutingPanel } from "@/components/RoutingPanel";
-import { SeverityPanel } from "@/components/SeverityPanel";
 import { FeedbackModal } from "@/components/FeedbackModal";
 import { Methodology } from "@/components/Methodology";
-import { Sparkline } from "@/components/Sparkline";
-import { dayMonth, signed, weekLabel } from "@/lib/format";
+import { dayMonth, weekLabel } from "@/lib/format";
 import { ChevronLeft, ChevronRight, Info, LinkIcon, Printer } from "@/components/icons";
-
-const SEV_ORDER: Severity[] = ["low", "medium", "high", "critical"];
-const OWNERS = ["Store Ops", "Supply Chain", "Merchandising", "Digital", "HR"];
 
 export default function Page() {
   const [meta, setMeta] = useState<Meta | null>(null);
@@ -26,7 +23,6 @@ export default function Page() {
   const [row, setRow] = useState<FeedbackRow | null>(null);
   const [detail, setDetail] = useState<Issue | null>(null);
   const [showMethod, setShowMethod] = useState(false);
-  const [owner, setOwner] = useState("all");
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -143,29 +139,11 @@ export default function Page() {
           </div>
         </header>
         <div className="wrap">
-          <div className="hero">
-            <div className="sk" style={{ width: 320, height: 34, margin: "18px 0 10px" }} />
-            <div className="sk" style={{ width: 460, height: 16 }} />
-          </div>
-          <div className="stats">
-            {[0, 1, 2, 3].map((i) => (
-              <div className="stat" key={i}>
-                <div className="sk" style={{ height: 12, width: 90 }} />
-                <div className="sk" style={{ height: 26, width: 70, marginTop: 10 }} />
-              </div>
-            ))}
-          </div>
-          <div className="content">
-            <div className="col-main">
-              {[0, 1, 2].map((i) => (
-                <div className="sk sk-row" key={i} />
-              ))}
-            </div>
-            <aside className="col-side">
-              <div className="sk sk-card" />
-              <div className="sk sk-card" style={{ height: 140 }} />
-            </aside>
-          </div>
+          <div className="sk" style={{ width: 300, height: 30, margin: "30px 0 12px" }} />
+          <div className="sk" style={{ width: 440, height: 14 }} />
+          <div className="sk sk-card" style={{ marginTop: 28, height: 210 }} />
+          <div className="sk sk-row" />
+          <div className="sk sk-row" />
         </div>
       </div>
     );
@@ -196,28 +174,11 @@ export default function Page() {
   }
 
   const volume = brief?.volume ?? 0;
-  const prevVolume = brief?.volume_prev ?? 0;
-  const volumeHistory = brief?.volume_history ?? [];
-  const volumeLabels = volumeHistory.map((_, i) => `W${(brief?.week_index ?? 0) - (volumeHistory.length - 1 - i)}`);
   const routed = (brief?.routing ?? []).reduce((s, r) => s + r.count, 0);
   const emerging = brief?.emerging ?? [];
-  const allIssues = brief?.top_issues ?? [];
-
-  const ownerCounts = new Map<string, number>();
-  for (const issue of allIssues) {
-    ownerCounts.set(issue.owner_function, (ownerCounts.get(issue.owner_function) ?? 0) + 1);
-  }
-  const owners = [...OWNERS];
-  for (const issue of allIssues) if (!owners.includes(issue.owner_function)) owners.push(issue.owner_function);
-  const issues = owner === "all" ? allIssues : allIssues.filter((i) => i.owner_function === owner);
-
-  const worst = brief?.severity_mix
-    ? SEV_ORDER.slice()
-        .reverse()
-        .find((s) => (brief.severity_mix[s] ?? 0) > 0)
-    : undefined;
-  const worstCount = worst && brief ? brief.severity_mix[worst] : 0;
-  const routedShare = volume ? Math.round((routed / volume) * 100) : 0;
+  const issues = brief?.top_issues ?? [];
+  const [first, ...rest] = issues;
+  const model = summary?.model?.holdout_metrics?.composite;
 
   return (
     <div className="app">
@@ -238,22 +199,13 @@ export default function Page() {
             ))}
           </div>
 
-          <div className="quality">
-            <div className="q" title="Scores our predictions against the labels we trained on">
-              <span className="k">Primary</span>
-              <span className="v">{summary ? summary.primary_score.toFixed(3) : "—"}</span>
-            </div>
-            <div className="q" title="Held-out classification, weeks 1–10 → 11–13">
-              <span className="k">Held-out</span>
-              <span className="v">{summary?.model?.holdout_metrics?.composite.toFixed(3) ?? "—"}</span>
-            </div>
-            <div className="q" title="Lead time on the public incident">
-              <span className="k">Lead</span>
-              <span className="v">
-                +1<em> wk</em>
-              </span>
-            </div>
-          </div>
+          <div className="spacer" />
+
+          <button className="modelchip" onClick={() => setShowMethod(true)} title="Model performance and method">
+            <span className="k">Model</span>
+            <span className="v">{model ? model.toFixed(2) : "—"}</span>
+            <Info />
+          </button>
 
           <div className="actions">
             {copied && (
@@ -264,13 +216,8 @@ export default function Page() {
             <button className="btn btn-ghost" onClick={copyLink} title="Copy a link to this region and week">
               <LinkIcon />
             </button>
-            <button className="btn btn-ghost" onClick={() => setShowMethod(true)} title="How the numbers are produced">
-              <Info />
-              Method
-            </button>
-            <button className="btn btn-secondary" onClick={() => window.print()} title="Print this region-week as a one-page brief">
+            <button className="btn btn-ghost" onClick={() => window.print()} title="Print this week as a one-page brief">
               <Printer />
-              Print
             </button>
           </div>
         </div>
@@ -284,221 +231,102 @@ export default function Page() {
           </span>
         </div>
 
-        <section className="hero">
-          <div className="hero-top">
-            <div>
-              <h2>
-                {region} <span>· {brief?.week_label ?? ""}</span>
-              </h2>
-              <p>
-                Everything customers and staff reported this week — ranked by impact, routed to the team that
-                owns it.
-              </p>
-            </div>
-
-            <div className="weekbar">
-              <button
-                className="iconbtn"
-                onClick={() => stepWeek(-1)}
-                disabled={weekIndex <= 0}
-                aria-label="Previous week"
-                title="Previous week"
-              >
-                <ChevronLeft />
-              </button>
-              <span className="weekpick">
-                <select value={week} onChange={(e) => setWeek(e.target.value)} aria-label="Week">
-                  {(meta?.weeks ?? []).map((w) => (
-                    <option key={w.week_start} value={w.week_start}>
-                      {weekLabel(w.week_start, w.week_end)} · W{w.week_index}
-                    </option>
-                  ))}
-                </select>
-                <span className="caret" aria-hidden="true">
-                  ▾
-                </span>
-              </span>
-              <button
-                className="iconbtn"
-                onClick={() => stepWeek(1)}
-                disabled={!meta || weekIndex >= (meta.weeks.length ?? 0) - 1}
-                aria-label="Next week"
-                title="Next week"
-              >
-                <ChevronRight />
-              </button>
-              <span className="tiny" style={{ marginLeft: 6, whiteSpace: "nowrap" }}>
-                {brief?.week_end ? `flags as of Sun ${dayMonth(brief.week_end)}` : ""}
-              </span>
-            </div>
-          </div>
-        </section>
-
-        <section className="stats">
-          <div className="stat">
-            <div className="k">Feedback</div>
-            <div className="v num">
-              {volume.toLocaleString()}
-              <small>{signed(volume - prevVolume)} vs last week</small>
-            </div>
-            <div className="foot">
-              <span className="note">12-week trend</span>
-              <Sparkline data={volumeHistory} labels={volumeLabels} width={92} height={20} unit=" reports" />
-            </div>
+        <section className="lede">
+          <div>
+            <h2>
+              {region} <span>· {brief?.week_label ?? ""}</span>
+            </h2>
+            <p>
+              {volume.toLocaleString()} reports this week · {routed.toLocaleString()} need an owner ·{" "}
+              {emerging.length === 0 ? "watchlist clear" : `${emerging.length} on the watchlist`}
+            </p>
           </div>
 
-          <div className="stat">
-            <div className="k">Needs an owner</div>
-            <div className="v num">
-              {routed.toLocaleString()}
-              <small>{routedShare}% of feedback</small>
-            </div>
-            <div className="foot">
-              <span className="note">praise and chatter excluded</span>
-            </div>
-          </div>
-
-          <div className="stat">
-            <div className="k">On the watchlist</div>
-            <div className="v num">
-              {emerging.length}
-              <small>{emerging.length === 1 ? "flag" : "flags"}</small>
-            </div>
-            <div className="foot">
-              <span className="note">
-                {emerging.length === 0
-                  ? "nothing rising unusually"
-                  : emerging.length === 1
-                    ? emerging[0].store_name.replace("Saffron ", "")
-                    : `at ${new Set(emerging.map((e) => e.store_id)).size} stores`}
+          <div className="weekbar">
+            <button
+              className="iconbtn"
+              onClick={() => stepWeek(-1)}
+              disabled={weekIndex <= 0}
+              aria-label="Previous week"
+              title="Previous week (←)"
+            >
+              <ChevronLeft />
+            </button>
+            <span className="weekpick">
+              <select value={week} onChange={(e) => setWeek(e.target.value)} aria-label="Week">
+                {(meta?.weeks ?? []).map((w) => (
+                  <option key={w.week_start} value={w.week_start}>
+                    {weekLabel(w.week_start, w.week_end)} · W{w.week_index}
+                  </option>
+                ))}
+              </select>
+              <span className="caret" aria-hidden="true">
+                ▾
               </span>
-            </div>
-          </div>
-
-          <div className="stat">
-            <div className="k">Most severe</div>
-            <div className="v">
-              <span className={`sev ${worst ?? "low"}`} style={{ fontSize: 12, verticalAlign: "middle" }}>
-                {worst ?? "—"}
-              </span>
-              <small>{worstCount} records</small>
-            </div>
-            <div className="foot">
-              <span className="note">policy floor applied</span>
-            </div>
+            </span>
+            <button
+              className="iconbtn"
+              onClick={() => stepWeek(1)}
+              disabled={!meta || weekIndex >= (meta.weeks.length ?? 0) - 1}
+              aria-label="Next week"
+              title="Next week (→)"
+            >
+              <ChevronRight />
+            </button>
           </div>
         </section>
 
         <div className="content">
           <div className="col-main">
-            <div className="section-head">
-              <div>
-                <h3>Priorities this week</h3>
-                <div className="sub">
-                  Ranked by how many customers are affected, how serious it is, and how fast it is moving.
-                </div>
-              </div>
-              <div className="section-tools">
-                <div className="legend">
-                  {SEV_ORDER.map((s) => (
-                    <span key={s} className={s}>
-                      <i />
-                      {s}
-                    </span>
-                  ))}
-                </div>
-                <label className="ownerpick">
-                  <span>Team</span>
-                  <select value={owner} onChange={(e) => setOwner(e.target.value)} aria-label="Filter issues by team">
-                    <option value="all">All ({allIssues.length})</option>
-                    {owners.map((o) => (
-                      <option key={o} value={o}>
-                        {o} ({ownerCounts.get(o) ?? 0})
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-            </div>
-
-            {issues.length > 0 ? (
-              issues.map((issue) => (
-                <IssueCard
-                  key={issue.issue_type_id}
-                  issue={issue}
-                  rank={allIssues.indexOf(issue) + 1}
+            {first ? (
+              <>
+                <PriorityHero
+                  issue={first}
                   weekIndex={brief?.week_index ?? 0}
                   onOpenDetail={setDetail}
                   onOpenQuote={openQuote}
                 />
-              ))
+
+                {rest.length > 0 && (
+                  <>
+                    <div className="list-head">
+                      <h3>Next priorities</h3>
+                      <span>{rest.length} more issues, ranked</span>
+                    </div>
+                    <div className="rowlist">
+                      {rest.map((issue, i) => (
+                        <IssueRow
+                          key={issue.issue_type_id}
+                          issue={issue}
+                          rank={i + 2}
+                          weekIndex={brief?.week_index ?? 0}
+                          onOpenDetail={setDetail}
+                        />
+                      ))}
+                    </div>
+                  </>
+                )}
+              </>
             ) : (
               <div className="empty-state">
                 <span className="ico">
                   <Info />
                 </span>
-                <p>
-                  {owner === "all"
-                    ? `No routable issues in ${region} for this week.`
-                    : `No ${owner} issue made this week's top five (${(brief?.routing.find((r) => r.owner_function === owner)?.count ?? 0).toLocaleString()} ${owner} records in the region).`}
-                </p>
-                {owner !== "all" && (
-                  <button className="btn btn-secondary" onClick={() => setOwner("all")}>
-                    Show all teams
-                  </button>
-                )}
+                <p>No routable issues in {region} this week. Nothing to action.</p>
               </div>
             )}
           </div>
 
           <aside className="col-side">
-            <EmergingPanel emerging={emerging} onOpenQuote={openQuote} />
-            <SeverityPanel mix={brief?.severity_mix ?? { low: 0, medium: 0, high: 0, critical: 0 }} total={volume} />
-            <RoutingPanel routing={brief?.routing ?? []} />
-
-            {summary?.classification.precision_statement && (
-              <section className="card">
-                <div className="card-head">
-                  <h3>How much to trust this</h3>
-                  <button className="link" onClick={() => setShowMethod(true)}>
-                    Method
-                  </button>
-                </div>
-                <p className="card-note">Measured on the labelled records only.</p>
-                <div className="trust">
-                  <div>
-                    <div className="v">
-                      {((summary.classification.precision_statement.actionable_precision ?? 0) * 100).toFixed(1)}%
-                    </div>
-                    <div className="k">
-                      of {summary.classification.precision_statement.actionable_claims.toLocaleString()} “actionable”
-                      labels are truly actionable
-                    </div>
-                  </div>
-                  <div>
-                    <div className="v">
-                      {(
-                        (summary.classification.precision_statement.actionable_high_critical_precision ?? 0) * 100
-                      ).toFixed(1)}
-                      %
-                    </div>
-                    <div className="k">
-                      of{" "}
-                      {summary.classification.precision_statement.actionable_high_critical_claims.toLocaleString()}{" "}
-                      actionable high/critical labels are truly high or critical
-                    </div>
-                  </div>
-                </div>
-                <details className="more-notes">
-                  <summary>What this system cannot see</summary>
-                  <ul>
-                    {(meta?.limitations ?? []).map((l) => (
-                      <li key={l}>{l}</li>
-                    ))}
-                  </ul>
-                </details>
-              </section>
-            )}
+            <WatchList emerging={emerging} onOpenQuote={openQuote} />
+            <TeamBar routing={brief?.routing ?? []} />
+            <NextSteps rule={meta?.escalation_rule ?? ""} onOpenMethod={() => setShowMethod(true)} />
+            <p className="caveat">
+              Flags use feedback up to Sunday {brief?.week_end ? dayMonth(brief.week_end) : ""} ·{" "}
+              <button className="link" onClick={() => setShowMethod(true)}>
+                how this is scored
+              </button>
+            </p>
           </aside>
         </div>
       </div>
@@ -507,16 +335,12 @@ export default function Page() {
         <div className="wrap footer-inner">
           <p>
             Synthetic data for ZENITH ’26 · {meta?.counts.feedback_total.toLocaleString()} records ·{" "}
-            {meta?.counts.stores} stores · {meta?.counts.weeks} weeks · generated {meta?.generated_at?.slice(0, 10)}
+            {meta?.counts.stores} stores · {meta?.counts.weeks} weeks
           </p>
           <div className="links">
             <button className="link" onClick={() => setShowMethod(true)}>
-              How it works
+              Method &amp; limits
             </button>
-            <button className="link" onClick={() => setShowMethod(true)}>
-              Escalation policy
-            </button>
-            <span className="tiny mono">{API_BASE}</span>
           </div>
         </div>
       </footer>
@@ -527,4 +351,5 @@ export default function Page() {
     </div>
   );
 }
+
 
