@@ -1,97 +1,80 @@
-# UI plan — Voice-of-Store dashboard
+# UI plan — Voice-of-Store
 
-A light, editorial, data-first console. The brief's own language is "one-page brief"; the UI should read
-like a printed operations memo that happens to be interactive — not a cyber dashboard.
+A light, editorial operations console. The brief asks for a weekly one-page brief; the interface is that
+brief, made interactive. It should read like a well-set report, not a monitoring wall.
 
 ## Principles
 
-1. **Paper, not glass.** Off-white canvas, white surfaces, hairline rules. No gradients, no glows, no
-   glassmorphism, no rounded-pill soup.
-2. **One idea per row.** A number sits next to the thing that explains it.
-3. **Colour is information.** Chrome is black / grey / white. Hue appears only for severity and trend.
-4. **Density with air.** 1280 px measure, 24 px gutters, dividers instead of nested boxes.
-5. **Every number has a visual partner** — sparkline, share bar, confidence meter, or distribution bar.
+1. **One focal point per screen.** The region-week title, then the five priorities, then the supporting rail.
+2. **Plain language over system language.** "Needs an owner", "Watchlist", "How serious", "Priorities this week".
+   Type ids and model metrics are available, never in the way.
+3. **Cards, not hairlines.** White surfaces on warm paper, 12 px radius, one soft shadow. Air is part of the design.
+4. **One accent.** Deep teal `#0e6b5c` marks the watchlist, links and interactive affordances. Everything else is
+   ink, grey and the four severity colours.
+5. **Every number has a visual partner** — a sparkline, a composition bar, a meter, a bar chart.
 6. **Nothing decorative that is not data.**
 
 ## Tokens
 
 | Token | Value | Use |
 | --- | --- | --- |
-| `--canvas` | `#F7F7F5` | page background |
-| `--surface` | `#FFFFFF` | cards, header |
-| `--ink` | `#111110` | headings, primary button, data strokes |
-| `--body` | `#292524` | body copy |
-| `--muted` | `#78716C` | labels, secondary meta |
-| `--line` | `#E7E5E4` | hairlines |
-| `--line-strong` | `#D6D3D1` | control borders |
-| severity low / medium / high / critical | `#78716C` / `#0369A1` / `#B45309` / `#B91C1C` | chips, mix bars |
-| trend up / down | `#B91C1C` / `#15803D` | deltas only |
+| `--bg` | `#f5f5f3` | page |
+| `--surface` | `#ffffff` | cards, top bar |
+| `--surface-2` | `#fafaf8` | quote blocks, inputs |
+| `--ink` | `#16150f` | headings, primary values |
+| `--text` | `#2a2823` | body |
+| `--muted` | `#6f6b63` | secondary |
+| `--faint` | `#9a958c` | labels, captions |
+| `--line` | `#e6e3dd` | borders |
+| `--accent` | `#0e6b5c` | watchlist, links |
+| severity | `#8a857c` · `#1d6fa5` · `#a65a00` · `#b3261e` | low / medium / high / critical |
+| trend | `#b3261e` up · `#1f7a4d` down | deltas only |
 
-Type: `ui-serif` (Iowan Old Style, Palatino, Georgia) for the wordmark and section titles; system sans for
-everything else; **tabular numerals everywhere a number is compared**. Sizes: 11 px label (uppercase, 0.08 em),
-13 px body, 15 px issue title, 22 px wordmark, 30 px score.
+Type: `ui-serif` for the wordmark, region title, card titles and dialog titles; system sans everywhere else;
+**tabular numerals** for every number. 14 px body · 16.5 px issue title · 24–30 px figures · 10–11 px labels.
 
-Buttons: **primary** black fill / white text · **secondary** white fill / ink border · **ghost** transparent /
-muted text. Only these three shapes exist.
+Buttons: **black primary**, **white bordered secondary**, **ghost** for icon-only actions. Focus ring is a 2 px ink
+outline. One shadow (`0 1px 2px`) at rest, one lift on hover.
 
 ## Layout
 
 ```
-┌ header ────────────────────────────────────────────── wordmark · descriptor · 3 score stats ┐
-├ toolbar ─────────────── region segmented (black active) · week stepper + select · record chip ┤
-├ KPI strip ───────────── records (+delta, sparkline) │ routed issues │ emerging │ worst severity ┤
-├ main (8/4) ──────────────────────────────────────────────────────────────────────────────────┤
-│ issues (rank · title · severity · sparkline · count)          │ emerging watchlist              │
-│   meta: owner · id · share · trend                             │ routing by function (bars)      │
-│   2 quotes (click → source)                                    │ precision statement             │
-│   affected stores (format · count)                             │ limitations (<details>)         │
-├ footer ──────────────── escalation rule · provenance · generation time ──────────────────────┤
+topbar    mark + Voice-of-Store │ region pills │ quality (primary / held-out / lead) │ link · method · print
+hero      South · 13–19 Jul 2026            ‹ week picker ›        flags as of Sun 19 Jul
+          one sentence explaining the page
+stats     Feedback │ Needs an owner │ On the watchlist │ Most severe      (single card, hairline dividers)
+main 2fr  Priorities this week  [severity legend · team filter]
+          ┌ issue card ──────────────────────────────────────────┐
+          │ 01  title                        [severity]           │
+          │     18 reports · 5.7% of the region                    │
+          │     [12-week sparkline]                        18      │
+          │     “quote”                                     +0     │
+          │     [store chips]              [4 quotes & evidence →] │
+          └──────────────────────────────────────────────────────┘
+rail 1fr  Watchlist (accent border) → How serious → Workload by team → How much to trust this
+footer    provenance · how it works · escalation policy
 ```
 
 ## Visual encodings
 
 | Data | Encoding |
 | --- | --- |
-| Weekly count per issue | 12-week sparkline, ink stroke 1.25 px, 4% ink area, last-point dot |
-| Volume trend | KPI sparkline + signed delta vs previous week |
-| Share of regional volume | thin bar, filled proportionally, with the % right-aligned |
-| Severity | square swatch + label chip; per-issue mix as a 4-segment bar |
-| Confidence of a flag | 2 px meter + % |
-| Routing load | horizontal bars per owner function, counts right-aligned |
-| Evidence | monospace chips, each opening the source record |
+| Issue volume over time | tight-scale 12-week sparkline (never zero-based — these are movements) |
+| Weekly count | 24 px figure plus signed delta against last week |
+| Severity | card edge stripe + pill + legend; per-issue mix inside the detail dialog |
+| Watchlist confidence | teal meter + percentage |
+| Workload | proportional bars per owning team |
+| Coverage / trust | two precision figures with their denominators |
 
 ## Interaction
 
-Region segmented control, week stepper (`‹` / `›`) plus a native select for jumps, quote → source modal,
-`details` for limitations, print stylesheet that collapses to the one-page brief.
+- Region pills, week stepper (`←`/`→` keys), week picker, deep links (`?region=&week=`).
+- **Issue card → detail dialog**: 4 stat cells, full 12-week chart, severity mix, stores, all quotes.
+- **Quote or evidence chip → source record** dialog, with channel, timestamp, store and raw text.
+- **Method** dialog: scoring formulas, held-out model card, detector design, limits.
+- `Esc` closes dialogs · copy-link toast · print stylesheet for the one-page brief.
 
 ## Anti-slop rules
 
-No emoji. No accent hue in the chrome. No shadows except one soft elevation for the modal. No card inside a
-card. Maximum two font sizes per block. All numbers tabular and formatted (`1,234`, `12.3%`, `+8%`).
-
-## Implemented elements (v2)
-
-| Element | Behaviour |
-| --- | --- |
-| Region segmented control | black pill marks the active region; rest are ghost |
-| Week stepper + picker | `‹` / `›` buttons plus a select rendered as the label itself; `←` / `→` keys step weeks |
-| As-of line | "as of Sun 19 Jul" — states the causal cutoff for the flags on screen |
-| Copy link | writes the deep link (`?region=&week=`) and confirms with an inline toast |
-| Method dialog | scoring formulas, held-out model card, detector design, limits |
-| Print brief | `window.print()`; print stylesheet produces the one-page brief with its own masthead |
-| KPI strip | four stats, each with a delta or a 12-week sparkline |
-| Issue row | rank, title, severity pill, owner, id, share meter, trend, sparkline, count, quotes, stores, severity mix |
-| Quote expansion | one quote visible, "+N more quotes" opens the rest |
-| Owner filter | narrows the top five to one owning function, with counts and an explanatory empty state |
-| Emerging panel | confidence meter and evidence chips that open the source record |
-| Severity snapshot | stacked composition bar with counts and percentages |
-| Routing bars | proportional load per owning function |
-| Skeletons | static blocks while the first brief loads |
-| Focus & keyboard | visible focus rings, `Esc` closes dialogs, arrows change week |
-
-## Known omissions
-
-* No dark mode: the brief is a printed artefact, and a paper palette is the point.
-* No chart library: every mark is hand-rolled SVG/CSS so the page stays deterministic and prints identically.
-* Region comparison view (all five regions side by side) is deliberately out of scope; the brief is per-region.
+No gradients, no glassmorphism, no emoji in the UI, no accent hue in chrome, no card inside a card, no more than
+two type sizes per block, all numbers tabular and formatted, and no sentence that does not carry information.

@@ -34,24 +34,22 @@ half, where it exercises exactly one incident.
 
 ![Voice-of-Store dashboard](FULL_CODE/docs/dashboard-south-week16.png)
 
-*South region, week 16 (2026-07-13).* The emerging flag is the refrigeration incident at **Saffron Market RS
-Puram** — the same store-week the analysis found independently. Clicking any evidence id opens the source
-record; here it is a staff shift note: "fyi dairy chiller warm in night shift, temp log nt filled, curd sour".
-Issue cards carry the severity chip, owning function, trend against last week, affected stores by format, and
-two verbatim quotes (channel + store + `feedback_id`).
+*South region, week 16 (2026-07-13).* The watchlist flag is the refrigeration incident at **Saffron Market RS
+Puram** — the same store-week the analysis found independently. Clicking an issue opens its detail dialog (12-week
+chart, severity mix, affected stores, every quote); clicking a quote or evidence chip opens the source record —
+here a staff shift note: "fyi dairy chiller warm in night shift, temp log nt filled, curd sour".
 
-Tabs switch region, the selector switches week (all 26), and the footer always carries the escalation rule, the
-precision statement and the "what this system cannot see" box. `Ctrl/Cmd-P` prints the current region-week as the
-one-page brief.
+The page reads top-down: region and week, four headline numbers, this week's five priorities as cards, then the
+watchlist, the severity split, the workload by team and how much to trust the labels. `Ctrl/Cmd-P` prints it as the
+one-page regional brief.
 
 **Interaction details** — deep links (`?region=South&week=2026-07-13`), `←/→` to step weeks, `Esc` to close dialogs,
-copy-link, an owner filter on the top five, a per-issue sparkline tooltip, and a **Method** dialog that shows the
-scoring formulas, the held-out model card, the detector design and the honest limits. Quote and evidence chips open
-the source record.
+copy-link, a team filter on the priorities, sparkline tooltips, and a **Method** dialog with the scoring formulas,
+the held-out model card, the detector design and the honest limits.
 
-The interface follows the design system in [`FULL_CODE/docs/UI.md`](FULL_CODE/docs/UI.md): paper canvas with
-hairline rules, black/grey/white controls, and colour reserved for severity and trend. Every number has a visual
-partner — a 12-week sparkline, a share meter, a severity composition bar, a confidence meter or a routing bar.
+The interface follows the design system in [`FULL_CODE/docs/UI.md`](FULL_CODE/docs/UI.md): white cards on warm
+paper, a single teal accent for the things you should act on, colour reserved for severity and trend, and every
+number paired with a sparkline, bar or meter.
 
 ---
 

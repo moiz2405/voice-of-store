@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, API_BASE } from "@/lib/api";
-import type { Brief, FeedbackRow, Meta, Severity, Summary } from "@/lib/types";
-import { IssueRow } from "@/components/IssueRow";
+import type { Brief, FeedbackRow, Issue, Meta, Severity, Summary } from "@/lib/types";
+import { IssueCard } from "@/components/IssueCard";
+import { IssueDetail } from "@/components/IssueDetail";
 import { EmergingPanel } from "@/components/EmergingPanel";
 import { RoutingPanel } from "@/components/RoutingPanel";
 import { SeverityPanel } from "@/components/SeverityPanel";
@@ -14,6 +15,7 @@ import { dayMonth, signed, weekLabel } from "@/lib/format";
 import { ChevronLeft, ChevronRight, Info, LinkIcon, Printer } from "@/components/icons";
 
 const SEV_ORDER: Severity[] = ["low", "medium", "high", "critical"];
+const OWNERS = ["Store Ops", "Supply Chain", "Merchandising", "Digital", "HR"];
 
 export default function Page() {
   const [meta, setMeta] = useState<Meta | null>(null);
@@ -22,13 +24,13 @@ export default function Page() {
   const [week, setWeek] = useState("");
   const [brief, setBrief] = useState<Brief | null>(null);
   const [row, setRow] = useState<FeedbackRow | null>(null);
+  const [detail, setDetail] = useState<Issue | null>(null);
   const [showMethod, setShowMethod] = useState(false);
   const [owner, setOwner] = useState("all");
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-  // initial load: meta, then resolve region/week from the URL if present
   useEffect(() => {
     let alive = true;
     (async () => {
@@ -54,7 +56,6 @@ export default function Page() {
     };
   }, []);
 
-  // fetch the brief
   useEffect(() => {
     if (!region) return;
     let alive = true;
@@ -73,11 +74,13 @@ export default function Page() {
     };
   }, [region, week]);
 
-  // keep the URL shareable
   useEffect(() => {
     if (!region || !week) return;
-    const url = `${window.location.pathname}?region=${encodeURIComponent(region)}&week=${week}`;
-    window.history.replaceState(null, "", url);
+    window.history.replaceState(
+      null,
+      "",
+      `${window.location.pathname}?region=${encodeURIComponent(region)}&week=${week}`
+    );
   }, [region, week]);
 
   const weekIndex = useMemo(() => meta?.weeks.findIndex((w) => w.week_start === week) ?? -1, [meta, week]);
@@ -96,14 +99,17 @@ export default function Page() {
       if (tag === "SELECT" || tag === "INPUT" || tag === "TEXTAREA") return;
       if (e.key === "Escape") {
         setRow(null);
+        setDetail(null);
         setShowMethod(false);
       }
-      if (e.key === "ArrowLeft") stepWeek(-1);
-      if (e.key === "ArrowRight") stepWeek(1);
+      if (!detail && !row && !showMethod) {
+        if (e.key === "ArrowLeft") stepWeek(-1);
+        if (e.key === "ArrowRight") stepWeek(1);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [stepWeek]);
+  }, [stepWeek, detail, row, showMethod]);
 
   const openQuote = useCallback(async (id: string) => {
     try {
@@ -119,37 +125,46 @@ export default function Page() {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1600);
     } catch {
-      /* clipboard unavailable; the URL is already in the address bar */
+      /* the URL is already in the address bar */
     }
   }, []);
 
   if (loading) {
     return (
       <div className="app">
-        <header className="header">
-          <div className="wrap header-inner">
+        <header className="topbar">
+          <div className="wrap topbar-inner">
             <div className="brand">
+              <span className="mark">
+                <span />
+              </span>
               <h1>Voice-of-Store</h1>
-              <p>Loading the brief…</p>
             </div>
           </div>
         </header>
         <div className="wrap">
-          <div className="sk-toolbar" />
-          <div className="sk-kpis">
+          <div className="hero">
+            <div className="sk" style={{ width: 320, height: 34, margin: "18px 0 10px" }} />
+            <div className="sk" style={{ width: 460, height: 16 }} />
+          </div>
+          <div className="stats">
             {[0, 1, 2, 3].map((i) => (
-              <div key={i} className="sk-kpi" />
+              <div className="stat" key={i}>
+                <div className="sk" style={{ height: 12, width: 90 }} />
+                <div className="sk" style={{ height: 26, width: 70, marginTop: 10 }} />
+              </div>
             ))}
           </div>
-          <div className="main">
-            <div className="col-left">
+          <div className="content">
+            <div className="col-main">
               {[0, 1, 2].map((i) => (
-                <div key={i} className="sk-issue" />
+                <div className="sk sk-row" key={i} />
               ))}
             </div>
-            <div className="col-right">
-              <div className="sk-rail" />
-            </div>
+            <aside className="col-side">
+              <div className="sk sk-card" />
+              <div className="sk sk-card" style={{ height: 140 }} />
+            </aside>
           </div>
         </div>
       </div>
@@ -168,7 +183,7 @@ export default function Page() {
             <pre>uvicorn FULL_CODE.app.api.main:app --port 8000</pre>
             <p>If the artefacts are missing, build them first:</p>
             <pre>python FULL_CODE/pipeline.py{"\n"}python FULL_CODE/evaluate.py{"\n"}python FULL_CODE/brief.py</pre>
-            <p className="empty">Details: {error}</p>
+            <p className="tiny">Details: {error}</p>
             <div className="modal-actions" style={{ justifyContent: "flex-start" }}>
               <button className="btn btn-primary" onClick={() => window.location.reload()}>
                 Retry
@@ -183,64 +198,39 @@ export default function Page() {
   const volume = brief?.volume ?? 0;
   const prevVolume = brief?.volume_prev ?? 0;
   const volumeHistory = brief?.volume_history ?? [];
-  const volumeLabels = volumeHistory.map(
-    (_, i) => `W${(brief?.week_index ?? 0) - (volumeHistory.length - 1 - i)}`
-  );
+  const volumeLabels = volumeHistory.map((_, i) => `W${(brief?.week_index ?? 0) - (volumeHistory.length - 1 - i)}`);
   const routed = (brief?.routing ?? []).reduce((s, r) => s + r.count, 0);
   const emerging = brief?.emerging ?? [];
   const allIssues = brief?.top_issues ?? [];
+
   const ownerCounts = new Map<string, number>();
   for (const issue of allIssues) {
     ownerCounts.set(issue.owner_function, (ownerCounts.get(issue.owner_function) ?? 0) + 1);
   }
+  const owners = [...OWNERS];
+  for (const issue of allIssues) if (!owners.includes(issue.owner_function)) owners.push(issue.owner_function);
   const issues = owner === "all" ? allIssues : allIssues.filter((i) => i.owner_function === owner);
-  const allOwners = ["Store Ops", "Supply Chain", "Merchandising", "Digital", "HR"];
-  for (const issue of allIssues) {
-    if (!allOwners.includes(issue.owner_function)) allOwners.push(issue.owner_function);
-  }
+
   const worst = brief?.severity_mix
     ? SEV_ORDER.slice()
         .reverse()
         .find((s) => (brief.severity_mix[s] ?? 0) > 0)
     : undefined;
   const worstCount = worst && brief ? brief.severity_mix[worst] : 0;
+  const routedShare = volume ? Math.round((routed / volume) * 100) : 0;
 
   return (
     <div className="app">
-      <header className="header">
-        <div className="wrap header-inner">
+      <header className="topbar">
+        <div className="wrap topbar-inner">
           <div className="brand">
+            <span className="mark">
+              <span />
+            </span>
             <h1>Voice-of-Store</h1>
-            <p>
-              Saffron Retail — weekly regional brief, routing and emerging-issue watchlist
-              {meta
-                ? `, built from ${meta.counts.feedback_total.toLocaleString()} pieces of store feedback across ${meta.counts.stores} stores and ${meta.counts.weeks} weeks.`
-                : "."}
-            </p>
           </div>
-          <div className="scores">
-            <div className="score primary">
-              <span className="k">Primary score</span>
-              <span className="v num">{summary ? summary.primary_score.toFixed(3) : "—"}</span>
-              <span className="s">public run · in-sample</span>
-            </div>
-            <div className="score">
-              <span className="k">Held-out</span>
-              <span className="v num">{summary?.model?.holdout_metrics?.composite.toFixed(3) ?? "—"}</span>
-              <span className="s">classification</span>
-            </div>
-            <div className="score">
-              <span className="k">Lead</span>
-              <span className="v num">{summary?.lead?.lead_score?.toFixed(3) ?? "—"}</span>
-              <span className="s">+1 week</span>
-            </div>
-          </div>
-        </div>
-      </header>
 
-      <div className="wrap">
-        <div className="toolbar">
-          <div className="seg" role="group" aria-label="Region">
+          <div className="tabs" role="group" aria-label="Region">
             {(meta?.regions ?? []).map((r) => (
               <button key={r} aria-pressed={r === region} onClick={() => setRegion(r)}>
                 {r}
@@ -248,35 +238,22 @@ export default function Page() {
             ))}
           </div>
 
-          <div className="week">
-            <button className="iconbtn" onClick={() => stepWeek(-1)} disabled={weekIndex <= 0} aria-label="Previous week" title="Previous week">
-              <ChevronLeft />
-            </button>
-            <span className="weekpick">
-              <select value={week} onChange={(e) => setWeek(e.target.value)} aria-label="Week">
-                {(meta?.weeks ?? []).map((w) => (
-                  <option key={w.week_start} value={w.week_start}>
-                    {weekLabel(w.week_start, w.week_end)} · W{w.week_index}
-                  </option>
-                ))}
-              </select>
-              <span className="caret" aria-hidden="true">
-                ▾
+          <div className="quality">
+            <div className="q" title="Scores our predictions against the labels we trained on">
+              <span className="k">Primary</span>
+              <span className="v">{summary ? summary.primary_score.toFixed(3) : "—"}</span>
+            </div>
+            <div className="q" title="Held-out classification, weeks 1–10 → 11–13">
+              <span className="k">Held-out</span>
+              <span className="v">{summary?.model?.holdout_metrics?.composite.toFixed(3) ?? "—"}</span>
+            </div>
+            <div className="q" title="Lead time on the public incident">
+              <span className="k">Lead</span>
+              <span className="v">
+                +1<em> wk</em>
               </span>
-            </span>
-            <button
-              className="iconbtn"
-              onClick={() => stepWeek(1)}
-              disabled={!meta || weekIndex >= (meta.weeks.length ?? 0) - 1}
-              aria-label="Next week"
-              title="Next week"
-            >
-              <ChevronRight />
-            </button>
-            <span className="asof">{brief?.week_end ? `as of Sun ${dayMonth(brief.week_end)}` : ""}</span>
+            </div>
           </div>
-
-          <div className="spacer" />
 
           <div className="actions">
             {copied && (
@@ -286,7 +263,6 @@ export default function Page() {
             )}
             <button className="btn btn-ghost" onClick={copyLink} title="Copy a link to this region and week">
               <LinkIcon />
-              Copy link
             </button>
             <button className="btn btn-ghost" onClick={() => setShowMethod(true)} title="How the numbers are produced">
               <Info />
@@ -294,84 +270,148 @@ export default function Page() {
             </button>
             <button className="btn btn-secondary" onClick={() => window.print()} title="Print this region-week as a one-page brief">
               <Printer />
-              Print brief
+              Print
             </button>
           </div>
         </div>
+      </header>
 
+      <div className="wrap">
         <div className="print-only print-head">
-          <strong>Voice-of-Store</strong>
+          <strong>Voice-of-Store — {region}</strong>
           <span>
-            {region} · {brief?.week_label} · generated {meta?.generated_at?.slice(0, 10)}
+            {brief?.week_label} · generated {meta?.generated_at?.slice(0, 10)}
           </span>
         </div>
 
-        <section className="kpis">
-          <div className="kpi">
-            <div className="k">Records this week</div>
+        <section className="hero">
+          <div className="hero-top">
+            <div>
+              <h2>
+                {region} <span>· {brief?.week_label ?? ""}</span>
+              </h2>
+              <p>
+                Everything customers and staff reported this week — ranked by impact, routed to the team that
+                owns it.
+              </p>
+            </div>
+
+            <div className="weekbar">
+              <button
+                className="iconbtn"
+                onClick={() => stepWeek(-1)}
+                disabled={weekIndex <= 0}
+                aria-label="Previous week"
+                title="Previous week"
+              >
+                <ChevronLeft />
+              </button>
+              <span className="weekpick">
+                <select value={week} onChange={(e) => setWeek(e.target.value)} aria-label="Week">
+                  {(meta?.weeks ?? []).map((w) => (
+                    <option key={w.week_start} value={w.week_start}>
+                      {weekLabel(w.week_start, w.week_end)} · W{w.week_index}
+                    </option>
+                  ))}
+                </select>
+                <span className="caret" aria-hidden="true">
+                  ▾
+                </span>
+              </span>
+              <button
+                className="iconbtn"
+                onClick={() => stepWeek(1)}
+                disabled={!meta || weekIndex >= (meta.weeks.length ?? 0) - 1}
+                aria-label="Next week"
+                title="Next week"
+              >
+                <ChevronRight />
+              </button>
+              <span className="tiny" style={{ marginLeft: 6, whiteSpace: "nowrap" }}>
+                {brief?.week_end ? `flags as of Sun ${dayMonth(brief.week_end)}` : ""}
+              </span>
+            </div>
+          </div>
+        </section>
+
+        <section className="stats">
+          <div className="stat">
+            <div className="k">Feedback</div>
             <div className="v num">
               {volume.toLocaleString()}
               <small>{signed(volume - prevVolume)} vs last week</small>
             </div>
             <div className="foot">
-              <span className="delta">12-week trend</span>
-              <Sparkline
-                data={volumeHistory}
-                labels={volumeLabels}
-                width={96}
-                height={22}
-                unit=" records"
-              />
+              <span className="note">12-week trend</span>
+              <Sparkline data={volumeHistory} labels={volumeLabels} width={92} height={20} unit=" reports" />
             </div>
           </div>
 
-          <div className="kpi">
-            <div className="k">Records with an owner</div>
+          <div className="stat">
+            <div className="k">Needs an owner</div>
             <div className="v num">
               {routed.toLocaleString()}
-              <small>{volume ? `${Math.round((routed / volume) * 100)}% of volume` : "—"}</small>
+              <small>{routedShare}% of feedback</small>
             </div>
             <div className="foot">
-              <span className="delta">praise, chatter, spam excluded</span>
+              <span className="note">praise and chatter excluded</span>
             </div>
           </div>
 
-          <div className="kpi">
-            <div className="k">Emerging flags</div>
+          <div className="stat">
+            <div className="k">On the watchlist</div>
             <div className="v num">
               {emerging.length}
-              <small>{emerging.length === 1 ? "store-week" : "store-weeks"}</small>
+              <small>{emerging.length === 1 ? "flag" : "flags"}</small>
             </div>
             <div className="foot">
-              <span className="delta">
-                {emerging.length ? `at ${new Set(emerging.map((e) => e.store_id)).size} store(s)` : "none above threshold"}
+              <span className="note">
+                {emerging.length === 0
+                  ? "nothing rising unusually"
+                  : emerging.length === 1
+                    ? emerging[0].store_name.replace("Saffron ", "")
+                    : `at ${new Set(emerging.map((e) => e.store_id)).size} stores`}
               </span>
             </div>
           </div>
 
-          <div className="kpi">
-            <div className="k">Worst severity</div>
-            <div className="v" style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              {worst ? <span className={`sev ${worst}`}>{worst}</span> : <span className="empty">—</span>}
-              <small className="num">{worstCount} records</small>
+          <div className="stat">
+            <div className="k">Most severe</div>
+            <div className="v">
+              <span className={`sev ${worst ?? "low"}`} style={{ fontSize: 12, verticalAlign: "middle" }}>
+                {worst ?? "—"}
+              </span>
+              <small>{worstCount} records</small>
             </div>
             <div className="foot">
-              <span className="delta">policy floor applied per issue type</span>
+              <span className="note">policy floor applied</span>
             </div>
           </div>
         </section>
 
-        <div className="main">
-          <div className="col-left">
+        <div className="content">
+          <div className="col-main">
             <div className="section-head">
-              <h2>Top five issues</h2>
-              <div className="head-tools">
-                <span className="hint">volume × severity × trend</span>
+              <div>
+                <h3>Priorities this week</h3>
+                <div className="sub">
+                  Ranked by how many customers are affected, how serious it is, and how fast it is moving.
+                </div>
+              </div>
+              <div className="section-tools">
+                <div className="legend">
+                  {SEV_ORDER.map((s) => (
+                    <span key={s} className={s}>
+                      <i />
+                      {s}
+                    </span>
+                  ))}
+                </div>
                 <label className="ownerpick">
-                  <span>Owner</span>
-                  <select value={owner} onChange={(e) => setOwner(e.target.value)} aria-label="Filter issues by owner">
-                    <option value="all">All owners ({allIssues.length})</option>
-                    {allOwners.map((o) => (
+                  <span>Team</span>
+                  <select value={owner} onChange={(e) => setOwner(e.target.value)} aria-label="Filter issues by team">
+                    <option value="all">All ({allIssues.length})</option>
+                    {owners.map((o) => (
                       <option key={o} value={o}>
                         {o} ({ownerCounts.get(o) ?? 0})
                       </option>
@@ -382,18 +422,21 @@ export default function Page() {
             </div>
 
             {issues.length > 0 ? (
-              issues.map((issue, i) => (
-                <IssueRow
+              issues.map((issue) => (
+                <IssueCard
                   key={issue.issue_type_id}
                   issue={issue}
                   rank={allIssues.indexOf(issue) + 1}
                   weekIndex={brief?.week_index ?? 0}
+                  onOpenDetail={setDetail}
                   onOpenQuote={openQuote}
                 />
               ))
             ) : (
               <div className="empty-state">
-                <span className="ico">✓</span>
+                <span className="ico">
+                  <Info />
+                </span>
                 <p>
                   {owner === "all"
                     ? `No routable issues in ${region} for this week.`
@@ -401,88 +444,87 @@ export default function Page() {
                 </p>
                 {owner !== "all" && (
                   <button className="btn btn-secondary" onClick={() => setOwner("all")}>
-                    Show all owners
+                    Show all teams
                   </button>
                 )}
               </div>
             )}
           </div>
 
-          <div className="col-right">
+          <aside className="col-side">
             <EmergingPanel emerging={emerging} onOpenQuote={openQuote} />
             <SeverityPanel mix={brief?.severity_mix ?? { low: 0, medium: 0, high: 0, critical: 0 }} total={volume} />
             <RoutingPanel routing={brief?.routing ?? []} />
 
             {summary?.classification.precision_statement && (
-              <section className="rail-block">
-                <div className="rail-head">
-                  <h2>Precision statement</h2>
-                  <span>in-sample</span>
+              <section className="card">
+                <div className="card-head">
+                  <h3>How much to trust this</h3>
+                  <button className="link" onClick={() => setShowMethod(true)}>
+                    Method
+                  </button>
                 </div>
-                <div className="precision">
-                  <div className="p">
-                    <div className="v num">
+                <p className="card-note">Measured on the labelled records only.</p>
+                <div className="trust">
+                  <div>
+                    <div className="v">
                       {((summary.classification.precision_statement.actionable_precision ?? 0) * 100).toFixed(1)}%
                     </div>
                     <div className="k">
-                      of {summary.classification.precision_statement.actionable_claims.toLocaleString()} records
-                      marked actionable are truly actionable
+                      of {summary.classification.precision_statement.actionable_claims.toLocaleString()} “actionable”
+                      labels are truly actionable
                     </div>
                   </div>
-                  <div className="p">
-                    <div className="v num">
+                  <div>
+                    <div className="v">
                       {(
                         (summary.classification.precision_statement.actionable_high_critical_precision ?? 0) * 100
                       ).toFixed(1)}
                       %
                     </div>
                     <div className="k">
-                      of {summary.classification.precision_statement.actionable_high_critical_claims.toLocaleString()}{" "}
-                      marked actionable and high/critical
+                      of{" "}
+                      {summary.classification.precision_statement.actionable_high_critical_claims.toLocaleString()}{" "}
+                      actionable high/critical labels are truly high or critical
                     </div>
                   </div>
                 </div>
+                <details className="more-notes">
+                  <summary>What this system cannot see</summary>
+                  <ul>
+                    {(meta?.limitations ?? []).map((l) => (
+                      <li key={l}>{l}</li>
+                    ))}
+                  </ul>
+                </details>
               </section>
             )}
-
-            <details className="more">
-              <summary>What this system cannot see</summary>
-              <ul>
-                {(meta?.limitations ?? []).map((l) => (
-                  <li key={l}>{l}</li>
-                ))}
-              </ul>
-            </details>
-          </div>
+          </aside>
         </div>
       </div>
 
       <footer className="footer">
         <div className="wrap footer-inner">
-          <div>
-            <h4>Escalation rule</h4>
-            <p>{meta?.escalation_rule}</p>
-            <p className="prov">
-              Artefacts generated {meta?.generated_at} · {meta?.counts.feedback_total.toLocaleString()} feedback rows
-              ({meta?.counts.feedback.toLocaleString()} attributed to a store) · {meta?.counts.stores} stores ·{" "}
-              {meta?.counts.flags} flags · API <span className="mono">{API_BASE}</span>
-            </p>
-          </div>
-          <div>
-            <h4>How to read this page</h4>
-            <p>
-              Every issue card shows this week&apos;s count, a 12-week sparkline, the share of regional volume and
-              the change against last week. Emerging flags are the ones that are small but rising at a single
-              store; each cites the records it is based on.
-            </p>
+          <p>
+            Synthetic data for ZENITH ’26 · {meta?.counts.feedback_total.toLocaleString()} records ·{" "}
+            {meta?.counts.stores} stores · {meta?.counts.weeks} weeks · generated {meta?.generated_at?.slice(0, 10)}
+          </p>
+          <div className="links">
+            <button className="link" onClick={() => setShowMethod(true)}>
+              How it works
+            </button>
+            <button className="link" onClick={() => setShowMethod(true)}>
+              Escalation policy
+            </button>
+            <span className="tiny mono">{API_BASE}</span>
           </div>
         </div>
       </footer>
 
+      <IssueDetail issue={detail} weekIndex={brief?.week_index ?? 0} onClose={() => setDetail(null)} onOpenQuote={openQuote} />
       <FeedbackModal row={row} onClose={() => setRow(null)} />
       {showMethod && <Methodology summary={summary} onClose={() => setShowMethod(false)} />}
     </div>
   );
 }
-
 

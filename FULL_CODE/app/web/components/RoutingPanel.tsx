@@ -7,20 +7,20 @@ export function RoutingPanel({ routing }: { routing: Routing[] }) {
   const max = Math.max(...routing.map((r) => r.count), 1);
 
   return (
-    <section className="rail-block">
-      <div className="rail-head">
-        <h2>Routed to functions</h2>
-        <span className="num">{total.toLocaleString()}</span>
+    <section className="card">
+      <div className="card-head">
+        <h3>Workload by team</h3>
+        <span className="count">{total.toLocaleString()} records</span>
       </div>
-      <p className="rail-note">Records with an owning function; praise, chatter and spam excluded.</p>
-      <div className="routing">
+      <p className="card-note">Where this week&apos;s feedback routes.</p>
+      <div className="bars">
         {routing.map((r) => (
-          <div className="routing-row" key={r.owner_function}>
+          <div className="bar-row" key={r.owner_function}>
             <span className="who">{r.owner_function}</span>
             <span className="track">
               <i style={{ width: `${(r.count / max) * 100}%` }} />
             </span>
-            <span className="routing-count num">{r.count}</span>
+            <span className="n">{r.count}</span>
           </div>
         ))}
       </div>
