@@ -2,29 +2,30 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, API_BASE } from "@/lib/api";
-import type { Brief, FeedbackRow, Issue, Meta, Summary } from "@/lib/types";
-import { PriorityHero } from "@/components/PriorityHero";
-import { IssueRow } from "@/components/IssueRow";
-import { WatchList } from "@/components/WatchList";
-import { TeamBar } from "@/components/TeamBar";
-import { NextSteps } from "@/components/NextSteps";
+import type { Brief, FeedbackRow, FlagRow, Issue, Meta, Summary } from "@/lib/types";
+import { WeekRail } from "@/components/WeekRail";
+import { WeekPager } from "@/components/WeekPager";
+import { RegionCompass } from "@/components/RegionCompass";
+import { DashboardPage } from "@/components/DashboardPage";
 import { IssueDetail } from "@/components/IssueDetail";
 import { FeedbackModal } from "@/components/FeedbackModal";
 import { Methodology } from "@/components/Methodology";
-import { dayMonth, weekLabel } from "@/lib/format";
-import { ChevronLeft, ChevronRight, Info, LinkIcon, Printer } from "@/components/icons";
+import { weekLabel } from "@/lib/format";
+import { Info, LinkIcon, Printer } from "@/components/icons";
 
 export default function Page() {
   const [meta, setMeta] = useState<Meta | null>(null);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [region, setRegion] = useState("");
   const [week, setWeek] = useState("");
-  const [brief, setBrief] = useState<Brief | null>(null);
+  const [regionBriefs, setRegionBriefs] = useState<Record<string, Record<string, Brief>>>({});
+  const [flags, setFlags] = useState<FlagRow[]>([]);
   const [row, setRow] = useState<FeedbackRow | null>(null);
   const [detail, setDetail] = useState<Issue | null>(null);
   const [showMethod, setShowMethod] = useState(false);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [briefsError, setBriefsError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -52,23 +53,42 @@ export default function Page() {
     };
   }, []);
 
+  // One request per region; every week of that region is cached, so paging
+  // never waits on the network and switching back is instant.
   useEffect(() => {
-    if (!region) return;
+    if (!region || regionBriefs[region]) return;
     let alive = true;
-    (async () => {
-      try {
-        const b = await api.brief(region, week || undefined);
+    setBriefsError(null);
+    api
+      .briefs(region)
+      .then((r) => {
         if (!alive) return;
-        setBrief(b);
-        setError(null);
-      } catch (e) {
-        if (alive) setError((e as Error).message);
-      }
-    })();
+        setRegionBriefs((prev) => ({ ...prev, [region]: r.weeks }));
+      })
+      .catch((e) => {
+        if (alive) setBriefsError((e as Error).message);
+      });
     return () => {
       alive = false;
     };
-  }, [region, week]);
+  }, [region, regionBriefs]);
+
+  useEffect(() => {
+    if (!region) return;
+    let alive = true;
+    setFlags([]);
+    api
+      .flags(region)
+      .then((r) => {
+        if (alive) setFlags(r.flags);
+      })
+      .catch(() => {
+        if (alive) setFlags([]);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [region]);
 
   useEffect(() => {
     if (!region || !week) return;
@@ -79,14 +99,30 @@ export default function Page() {
     );
   }, [region, week]);
 
-  const weekIndex = useMemo(() => meta?.weeks.findIndex((w) => w.week_start === week) ?? -1, [meta, week]);
+  const weeks = useMemo(() => meta?.weeks ?? [], [meta]);
+  const weekKeys = useMemo(() => weeks.map((w) => w.week_start), [weeks]);
+  const weekIndex = useMemo(() => weeks.findIndex((w) => w.week_start === week), [weeks, week]);
+  const flagsByWeek = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const flag of flags) map[flag.as_of_week_start] = (map[flag.as_of_week_start] ?? 0) + 1;
+    return map;
+  }, [flags]);
+
   const stepWeek = useCallback(
     (delta: number) => {
-      if (!meta || weekIndex < 0) return;
-      const next = meta.weeks[weekIndex + delta];
+      if (weekIndex < 0) return;
+      const next = weeks[weekIndex + delta];
       if (next) setWeek(next.week_start);
     },
-    [meta, weekIndex]
+    [weeks, weekIndex]
+  );
+
+  const navigateToIndex = useCallback(
+    (i: number) => {
+      const target = weeks[i];
+      if (target) setWeek(target.week_start);
+    },
+    [weeks]
   );
 
   useEffect(() => {
@@ -114,6 +150,8 @@ export default function Page() {
       setRow(null);
     }
   }, []);
+
+  const openMethod = useCallback(() => setShowMethod(true), []);
 
   const copyLink = useCallback(async () => {
     try {
@@ -173,12 +211,9 @@ export default function Page() {
     );
   }
 
-  const volume = brief?.volume ?? 0;
-  const routed = (brief?.routing ?? []).reduce((s, r) => s + r.count, 0);
-  const emerging = brief?.emerging ?? [];
-  const issues = brief?.top_issues ?? [];
-  const [first, ...rest] = issues;
   const model = summary?.model?.holdout_metrics?.composite;
+  const weeksData = region ? regionBriefs[region] : undefined;
+  const currentBrief = weeksData?.[week];
 
   return (
     <div className="app">
@@ -189,14 +224,6 @@ export default function Page() {
               <span />
             </span>
             <h1>Voice-of-Store</h1>
-          </div>
-
-          <div className="tabs" role="group" aria-label="Region">
-            {(meta?.regions ?? []).map((r) => (
-              <button key={r} aria-pressed={r === region} onClick={() => setRegion(r)}>
-                {r}
-              </button>
-            ))}
           </div>
 
           <div className="spacer" />
@@ -224,111 +251,75 @@ export default function Page() {
       </header>
 
       <div className="wrap">
-        <div className="print-only print-head">
-          <strong>Voice-of-Store — {region}</strong>
-          <span>
-            {brief?.week_label} · generated {meta?.generated_at?.slice(0, 10)}
-          </span>
+        <div className="nav-deck">
+          <RegionCompass
+            regions={meta?.regions ?? []}
+            value={region}
+            onChange={setRegion}
+          />
+          <WeekRail
+            weeks={weeks}
+            value={week}
+            onChange={setWeek}
+            flagsByWeek={flagsByWeek}
+            totalFlags={flags.length}
+          />
         </div>
+      </div>
 
-        <section className="lede">
-          <div>
-            <h2>
-              {region} <span>· {brief?.week_label ?? ""}</span>
-            </h2>
-            <p>
-              {volume.toLocaleString()} reports this week · {routed.toLocaleString()} need an owner ·{" "}
-              {emerging.length === 0 ? "watchlist clear" : `${emerging.length} on the watchlist`}
-            </p>
-          </div>
-
-          <div className="weekbar">
-            <button
-              className="iconbtn"
-              onClick={() => stepWeek(-1)}
-              disabled={weekIndex <= 0}
-              aria-label="Previous week"
-              title="Previous week (←)"
-            >
-              <ChevronLeft />
-            </button>
-            <span className="weekpick">
-              <select value={week} onChange={(e) => setWeek(e.target.value)} aria-label="Week">
-                {(meta?.weeks ?? []).map((w) => (
-                  <option key={w.week_start} value={w.week_start}>
-                    {weekLabel(w.week_start, w.week_end)} · W{w.week_index}
-                  </option>
-                ))}
-              </select>
-              <span className="caret" aria-hidden="true">
-                ▾
-              </span>
-            </span>
-            <button
-              className="iconbtn"
-              onClick={() => stepWeek(1)}
-              disabled={!meta || weekIndex >= (meta.weeks.length ?? 0) - 1}
-              aria-label="Next week"
-              title="Next week (→)"
-            >
-              <ChevronRight />
-            </button>
-          </div>
-        </section>
-
-        <div className="content">
-          <div className="col-main">
-            {first ? (
-              <>
-                <PriorityHero
-                  issue={first}
-                  weekIndex={brief?.week_index ?? 0}
+      <div className="region-view" key={region}>
+        {weeksData ? (
+          <WeekPager
+            items={weekKeys}
+            index={Math.max(0, weekIndex)}
+            onIndexChange={navigateToIndex}
+            label={(i) => `Week ${weeks[i]?.week_index}, ${weekLabel(weeks[i]?.week_start ?? "", weeks[i]?.week_end ?? "")}`}
+            renderItem={(i) => {
+              const w = weeks[i];
+              const brief = weeksData[w.week_start];
+              if (!brief) {
+                return (
+                  <div className="wrap" aria-busy="true">
+                    <div className="sk" style={{ width: 300, height: 30, margin: "30px 0 12px" }} />
+                    <div className="sk" style={{ width: 440, height: 14 }} />
+                    <div className="sk sk-card" style={{ marginTop: 28, height: 210 }} />
+                    <div className="sk sk-row" />
+                  </div>
+                );
+              }
+              return (
+                <DashboardPage
+                  brief={brief}
+                  meta={meta as Meta}
                   onOpenDetail={setDetail}
                   onOpenQuote={openQuote}
+                  onOpenMethod={openMethod}
                 />
-
-                {rest.length > 0 && (
-                  <>
-                    <div className="list-head">
-                      <h3>Next priorities</h3>
-                      <span>{rest.length} more issues, ranked</span>
-                    </div>
-                    <div className="rowlist">
-                      {rest.map((issue, i) => (
-                        <IssueRow
-                          key={issue.issue_type_id}
-                          issue={issue}
-                          rank={i + 2}
-                          weekIndex={brief?.week_index ?? 0}
-                          onOpenDetail={setDetail}
-                        />
-                      ))}
-                    </div>
-                  </>
-                )}
-              </>
+              );
+            }}
+          />
+        ) : (
+          <div className="wrap">
+            {briefsError ? (
+              <div className="notice" style={{ marginTop: 4 }}>
+                <h3>Could not load this region&apos;s weeks</h3>
+                <p>{briefsError}</p>
+                <div className="modal-actions" style={{ justifyContent: "flex-start" }}>
+                  <button className="btn btn-primary" onClick={() => window.location.reload()}>
+                    Retry
+                  </button>
+                </div>
+              </div>
             ) : (
-              <div className="empty-state">
-                <span className="ico">
-                  <Info />
-                </span>
-                <p>No routable issues in {region} this week. Nothing to action.</p>
+              <div aria-busy="true">
+                <div className="sk" style={{ width: 300, height: 30, margin: "30px 0 12px" }} />
+                <div className="sk" style={{ width: 440, height: 14 }} />
+                <div className="sk sk-card" style={{ marginTop: 28, height: 210 }} />
+                <div className="sk sk-row" />
               </div>
             )}
           </div>
-
-          <aside className="col-side">
-            <WatchList emerging={emerging} onOpenQuote={openQuote} />
-            <TeamBar routing={brief?.routing ?? []} />
-            <NextSteps rule={meta?.escalation_rule ?? ""} onOpenMethod={() => setShowMethod(true)} />
-            <p className="caveat">
-              Flags use feedback up to Sunday {brief?.week_end ? dayMonth(brief.week_end) : ""} ·{" "}
-              <button className="link" onClick={() => setShowMethod(true)}>
-                how this is scored
-              </button>
-            </p>
-          </aside>
-        </div>
+        )}
       </div>
 
       <footer className="footer">
@@ -345,11 +336,14 @@ export default function Page() {
         </div>
       </footer>
 
-      <IssueDetail issue={detail} weekIndex={brief?.week_index ?? 0} onClose={() => setDetail(null)} onOpenQuote={openQuote} />
+      <IssueDetail
+        issue={detail}
+        weekIndex={currentBrief?.week_index ?? 0}
+        onClose={() => setDetail(null)}
+        onOpenQuote={openQuote}
+      />
       <FeedbackModal row={row} onClose={() => setRow(null)} />
       {showMethod && <Methodology summary={summary} onClose={() => setShowMethod(false)} />}
     </div>
   );
 }
-
-

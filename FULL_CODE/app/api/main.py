@@ -109,6 +109,19 @@ def latest_brief(region: str) -> dict[str, Any]:
     return {"region": region, "week": week, **weeks[week]}
 
 
+@app.get("/api/briefs/{region}")
+def region_briefs(region: str) -> dict[str, Any]:
+    """Every week for one region in a single payload — used to preload the weekly pager."""
+    payload = briefs()
+    weeks = payload["briefs"].get(region)
+    if not weeks:
+        raise HTTPException(status_code=404, detail=f"no briefs for region {region!r}")
+    return {
+        "region": region,
+        "weeks": {key: {**body, "region": region, "week": key} for key, body in weeks.items()},
+    }
+
+
 @app.get("/api/brief/{region}")
 def brief(region: str, week: str | None = Query(default=None, description="week_start, e.g. 2026-07-13")):
     payload = briefs()

@@ -92,6 +92,16 @@ export type Brief = {
   emerging: Emerging[];
 };
 
+export type FlagRow = {
+  as_of_week_start: string;
+  store_id: string;
+  issue_type_id: string;
+  issue_type?: string;
+  owner_function?: string;
+  confidence: number;
+  evidence_feedback_ids: string[];
+};
+
 export type FeedbackRow = {
   feedback_id: string;
   channel: string;
