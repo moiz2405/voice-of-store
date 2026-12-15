@@ -2,7 +2,7 @@
 
 import type { Routing } from "@/lib/types";
 
-const RAMP = ["#16150f", "#4a463d", "#7c766a", "#b3ac9e", "#bdb7ab"];
+const RAMP = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"];
 
 /** One bar, four labels. Where this week's work lands. */
 export function TeamBar({ routing }: { routing: Routing[] }) {

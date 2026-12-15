@@ -10,6 +10,9 @@ Chosen by measurement on a fixed forward holdout (weeks 1-10 -> 11-13), see
 * C = 24 issue, 8 severity, 8 actionable.
 * severity is post-processed with the taxonomy's policy floor, exactly as the labels
   were produced, and harm cues promote high -> critical inside the risky types.
+* actionable is 1 iff the record is a real issue (IT01-IT30), specific (the model's
+  learned specificity score), and routable (store known via store_id/locality, or an
+  order/app/payment/refund/loyalty type IT23-IT29).
 
     python FULL_CODE/classify.py --feedback data/feedback.csv --train
     python FULL_CODE/classify.py --feedback data/feedback.csv --out submission/R5_predictions.csv
@@ -28,7 +31,14 @@ from sklearn.metrics import f1_score
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from FULL_CODE.utils.core import SEV_ORDER, attribute_stores, attach_weeks, load_pack
+from FULL_CODE.utils.core import (
+    NI_TYPES,
+    ROUTABLE_TYPES,
+    SEV_ORDER,
+    attribute_stores,
+    attach_weeks,
+    load_pack,
+)
 from FULL_CODE.utils.features import RISK_CUES, fit_features, transform_features
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -51,9 +61,26 @@ def apply_floor(severity: str, issue_type: str, taxonomy: pd.DataFrame) -> str:
 
 
 def resolve(issue, sev_impact, act_prob, df, taxonomy, threshold=ACTIONABLE_THRESHOLD):
+    """Apply the code-enforced label rules.
+
+    ``act_prob`` is the learned specificity score: it separates concrete
+    what/where/when reports from generic rants.  The other two actionable
+    conditions are deterministic gates applied here:
+
+    * real issue: IT01-IT30 only; NI01-NI03 (praise/chatter/spam) are always 0;
+    * routable: a store is known (store_id or locality named in the text) or
+      the issue is IT23-IT29 (order/app/payment/refund/loyalty, no store needed).
+    """
+    issue = np.asarray(issue)
     sev = np.array([apply_floor(s, i, taxonomy) for s, i in zip(sev_impact, issue)])
-    act = (act_prob >= threshold).astype(int)
-    act = np.where(np.isin(issue, ["NI01", "NI02", "NI03"]), 0, act)
+    act = act_prob >= threshold
+    real = ~np.isin(issue, NI_TYPES)
+    if "store_att" in df.columns:
+        store_known = df["store_att"].notna().to_numpy()
+    else:
+        store_known = df["store_id"].notna().to_numpy()
+    routable = store_known | np.isin(issue, ROUTABLE_TYPES)
+    act = (act & real & routable).astype(int)
     cue = df["text_norm"].str.contains(RISK_CUES).to_numpy()
     sev = np.where(cue & (sev == "high") & np.isin(issue, CRITICAL_TYPES), "critical", sev)
     return sev, act
@@ -104,7 +131,7 @@ def train(pack: dict, verbose: bool = True) -> dict:
         "clf_act": _fit(X, df["actionable"].astype(int), C_ACTIONABLE),
     }
     artifact = {
-        "version": 2,
+        "version": 3,
         "features": feats,
         **models,
         "classes": models["clf_issue"].classes_.tolist(),

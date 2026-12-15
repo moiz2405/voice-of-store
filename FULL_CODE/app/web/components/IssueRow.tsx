@@ -2,6 +2,7 @@
 
 import type { Issue } from "@/lib/types";
 import { Sparkline } from "./Sparkline";
+import { ActionableBadge } from "./ActionableBadge";
 import { ChevronRight } from "./icons";
 
 /** Rows 2..5 of the queue: one line of facts each, details on click. */
@@ -24,7 +25,7 @@ export function IssueRow({
       className="row"
       role="button"
       tabIndex={0}
-      aria-label={`${issue.issue_type}, ${issue.count} reports, ${issue.severity}`}
+      aria-label={`${issue.issue_type}, ${issue.count} reports, ${issue.actionable_count ?? 0} actionable, ${issue.severity}`}
       onClick={() => onOpenDetail(issue)}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
@@ -44,6 +45,8 @@ export function IssueRow({
           {(issue.share * 100).toFixed(1)}% of the region
           <span className="sep">·</span>
           {delta === 0 ? "steady" : `${delta > 0 ? "+" : "−"}${Math.abs(delta)} vs last week`}
+          <span className="sep">·</span>
+          <ActionableBadge issue={issue} />
         </span>
       </span>
 

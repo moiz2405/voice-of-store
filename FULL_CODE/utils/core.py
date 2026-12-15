@@ -19,6 +19,8 @@ import pandas as pd
 
 IT_TYPES = [f"IT{i:02d}" for i in range(1, 31)]
 NI_TYPES = ["NI01", "NI02", "NI03"]
+# Order / app / payment / refund / loyalty issues never need a store to be routable.
+ROUTABLE_TYPES = [f"IT{i:02d}" for i in range(23, 30)]
 ALL_TYPES = IT_TYPES + NI_TYPES
 SEVERITIES = ["low", "medium", "high", "critical"]
 SEV_ORDER = {s: i for i, s in enumerate(SEVERITIES)}

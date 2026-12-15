@@ -42,6 +42,9 @@ export type Quote = {
   channel: string;
   store_id: string;
   store_name: string;
+  issue_type_id?: string;
+  severity?: Severity;
+  actionable?: number;
   text: string;
 };
 
@@ -52,6 +55,8 @@ export type Issue = {
   severity: Severity;
   policy_floor: string;
   count: number;
+  actionable_count: number;
+  actionable_rate: number;
   distinct_texts: number;
   share: number;
   count_prev_week: number;
@@ -67,11 +72,19 @@ export type Issue = {
 export type Emerging = {
   store_id: string;
   store_name: string;
+  store_format?: string;
   issue_type_id: string;
   issue_type: string;
   owner_function: string;
   confidence: number;
   evidence_feedback_ids: string[];
+  evidence_count?: number;
+  issue_count?: number;
+  store_week_volume?: number;
+  local_share?: number;
+  chain_share?: number;
+  lift?: number;
+  prior_2w_count?: number;
 };
 
 export type Routing = { owner_function: string; count: number };
@@ -85,6 +98,8 @@ export type Brief = {
   week_label: string;
   volume: number;
   volume_prev: number;
+  actionable_count?: number;
+  actionable_share?: number;
   volume_history: number[];
   severity_mix: Record<Severity, number>;
   routing: Routing[];
@@ -100,6 +115,17 @@ export type FlagRow = {
   owner_function?: string;
   confidence: number;
   evidence_feedback_ids: string[];
+  region?: string;
+  week_index?: number;
+  store_name?: string;
+  store_format?: string;
+  evidence_count?: number;
+  issue_count?: number;
+  store_week_volume?: number;
+  local_share?: number;
+  chain_share?: number;
+  lift?: number;
+  prior_2w_count?: number;
 };
 
 export type FeedbackRow = {
@@ -109,6 +135,11 @@ export type FeedbackRow = {
   store_id: string | null;
   rating: number | null;
   text: string;
+  issue_type_id?: string;
+  issue_type?: string;
+  owner_function?: string;
+  severity?: Severity;
+  actionable?: number;
 };
 
 export type Summary = {

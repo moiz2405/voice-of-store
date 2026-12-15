@@ -2,6 +2,7 @@
 
 import type { Issue, Severity } from "@/lib/types";
 import { Sparkline } from "./Sparkline";
+import { ActionableBadge } from "./ActionableBadge";
 import { Close } from "./icons";
 
 const ORDER: Severity[] = ["critical", "high", "medium", "low"];
@@ -61,9 +62,24 @@ export function IssueDetail({
           </div>
         </div>
 
+        <div className="detail-actionable">
+          <ActionableBadge issue={issue} showRate />
+          <span>
+            <b>{issue.actionable_count ?? 0}</b> of {issue.count} reports are actionable: real issue · specific
+            what/where/when details · routable to an owner.
+          </span>
+        </div>
+
         <div className="detail-section">
           <h4>Last {issue.history.length} weeks</h4>
-          <Sparkline data={issue.history} labels={labels} width={680} height={64} unit=" reports" />
+          <Sparkline
+            data={issue.history}
+            labels={labels}
+            width={680}
+            height={180}
+            unit=" reports"
+            showAxes
+          />
         </div>
 
         <div className="detail-section">
@@ -103,6 +119,16 @@ export function IssueDetail({
           <div className="detail-quotes">
             {issue.quotes.map((q) => (
               <button key={q.feedback_id} className="quote" onClick={() => onOpenQuote(q.feedback_id)}>
+                {(q.actionable !== undefined || q.severity) && (
+                  <span className="quote-tags">
+                    {q.actionable !== undefined && (
+                      <span className={`actionable-pill${q.actionable ? " is-on" : " is-off"}`}>
+                        {q.actionable ? "Actionable" : "Not actionable"}
+                      </span>
+                    )}
+                    {q.severity && <span className={`sev ${q.severity}`}>{q.severity}</span>}
+                  </span>
+                )}
                 “{q.text}”
                 <cite>
                   {q.channel.replace(/_/g, " ")}

@@ -24,3 +24,35 @@ export function dayMonth(iso: string): string {
   const p = parts(iso);
   return `${p.day} ${MONTHS[p.month]}`;
 }
+
+export type FlagContext = {
+  issue_count?: number;
+  store_week_volume?: number;
+  local_share?: number;
+  chain_share?: number;
+  lift?: number;
+  prior_2w_count?: number;
+};
+
+/** Human-readable causal context for an emerging-issue flag. */
+export function flagContextParts(flag: FlagContext): string[] {
+  const parts: string[] = [];
+  if (
+    flag.issue_count !== undefined &&
+    flag.store_week_volume !== undefined &&
+    flag.local_share !== undefined
+  ) {
+    parts.push(
+      `${flag.issue_count}/${flag.store_week_volume} store reports (${(flag.local_share * 100).toFixed(1)}%)`
+    );
+  }
+  if (flag.chain_share !== undefined && flag.lift !== undefined) {
+    parts.push(
+      `chain ${(flag.chain_share * 100).toFixed(1)}% · ${flag.lift.toFixed(1)}× lift`
+    );
+  }
+  if (flag.prior_2w_count !== undefined) {
+    parts.push(`prior 2 wks ${flag.prior_2w_count}`);
+  }
+  return parts;
+}

@@ -25,6 +25,8 @@ sys.path.insert(0, ROOT)
 from FULL_CODE import classify, detect, evaluate
 from FULL_CODE.utils.core import (
     FLAG_COLUMNS,
+    ROUTABLE_TYPES,
+    attribute_stores,
     attach_weeks,
     evidence_status,
     load_pack,
@@ -213,6 +215,40 @@ def t5_runtime(pack):
     check("T5 one week under 10 minutes", secs < 600, f"{secs:.1f}s")
 
 
+def t_actionable(pack, sub_dir):
+    """Actionable = 1 iff real issue, specific, and routable (code-enforced gates)."""
+    df = pd.DataFrame(
+        {
+            "store_att": [None, "ST-ANY", None, "ST-ANY"],
+            "text_norm": ["order issue"] * 4,
+        }
+    )
+    issue = np.array(["IT15", "IT15", "IT24", "NI01"])
+    sev, act = classify.resolve(issue, np.array(["low"] * 4), np.ones(4), df, pack["taxonomy"])
+    expected = [0, 1, 1, 0]
+    check(
+        "T-actionable code gates: real / routable / store-or-order-type",
+        act.tolist() == expected,
+        f"got {act.tolist()}, expected {expected}",
+    )
+
+    preds_p, _, _ = _submission_paths(sub_dir)
+    if not os.path.exists(preds_p):
+        check("T-actionable submission respects gates", False, "predictions missing")
+        return
+    preds = pd.read_csv(preds_p)
+    fb = attribute_stores(attach_weeks(pack["feedback"], pack["weeks"]), pack["stores"])
+    j = preds.merge(fb[["feedback_id", "store_att"]], on="feedback_id", how="left")
+    on = j[j["actionable"] == 1]
+    bad_ni = on["issue_type_id"].str.startswith("NI")
+    routable = on["store_att"].notna() | on["issue_type_id"].isin(ROUTABLE_TYPES)
+    check(
+        "T-actionable submission: no NI or non-routable actionable=1",
+        not bad_ni.any() and bool(routable.all()),
+        f"{int(bad_ni.sum())} NI, {int((~routable).sum())} non-routable",
+    )
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", default="data/feedback.csv")
@@ -229,6 +265,7 @@ def main() -> None:
     t6_determinism(pack)
     t13_chain_event(pack)
     t5_runtime(pack)
+    t_actionable(pack, args.submission)
     t_cat(pack, args.submission, args.full)
 
     failed = [r for r in RESULTS if not r[1]]

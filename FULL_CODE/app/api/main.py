@@ -21,6 +21,7 @@ BRIEFS = os.path.join(ROOT, "artifacts", "briefs.json")
 SCORE = os.path.join(REPO, "score.json")
 FEEDBACK = os.path.join(REPO, "data", "feedback.csv")
 FLAGS = os.path.join(REPO, "submission", "R5_emerging_flags.csv")
+PREDICTIONS = os.path.join(REPO, "submission", "R5_predictions.csv")
 
 app = FastAPI(
     title="Voice-of-Store API",
@@ -37,6 +38,7 @@ app.add_middleware(
 
 _briefs_cache: dict[str, Any] = {"mtime": None, "data": None}
 _feedback_cache: dict[str, Any] = {"mtime": None, "data": None}
+_predictions_cache: dict[str, Any] = {"mtime": None, "data": None}
 
 
 def briefs() -> dict[str, Any]:
@@ -65,6 +67,17 @@ def feedback() -> pd.DataFrame:
     return _feedback_cache["data"]
 
 
+def predictions() -> pd.DataFrame | None:
+    if not os.path.exists(PREDICTIONS):
+        return None
+    mtime = os.path.getmtime(PREDICTIONS)
+    if _predictions_cache["mtime"] != mtime:
+        preds = pd.read_csv(PREDICTIONS).set_index("feedback_id", drop=False)
+        _predictions_cache["data"] = preds
+        _predictions_cache["mtime"] = mtime
+    return _predictions_cache["data"]
+
+
 @app.get("/api/health")
 def health() -> dict[str, Any]:
     return {
@@ -74,6 +87,7 @@ def health() -> dict[str, Any]:
             "score": os.path.exists(SCORE),
             "feedback": os.path.exists(FEEDBACK),
             "flags": os.path.exists(FLAGS),
+            "predictions": os.path.exists(PREDICTIONS),
         },
     }
 
@@ -137,18 +151,22 @@ def brief(region: str, week: str | None = Query(default=None, description="week_
 @app.get("/api/flags")
 def flags(week: str | None = Query(default=None), region: str | None = Query(default=None)) -> dict[str, Any]:
     payload = briefs()
-    rows = payload.get("flags", [])
+    rows = [dict(r) for r in payload.get("flags", [])]
     tax = payload.get("taxonomy", {})
     if week:
         rows = [r for r in rows if r["as_of_week_start"] == week]
     if region:
-        # resolve region from the briefs (store -> region is not stored on the flag itself)
+        # flags carry their region/store metadata; fall back to the briefs for older artefacts
         region_stores = {
             issue["store_id"]
             for wk in payload["briefs"].get(region, {}).values()
             for issue in wk.get("emerging", [])
         }
-        rows = [r for r in rows if r["store_id"] in region_stores]
+        rows = [
+            r
+            for r in rows
+            if r.get("region") == region or (r.get("region") is None and r["store_id"] in region_stores)
+        ]
     for r in rows:
         info = tax.get(r["issue_type_id"], {})
         r["issue_type"] = info.get("issue_type", r["issue_type_id"])
@@ -169,7 +187,7 @@ def feedback_row(feedback_id: str) -> dict[str, Any]:
     row = fb.loc[feedback_id]
     if isinstance(row, pd.DataFrame):
         row = row.iloc[0]
-    return {
+    out = {
         "feedback_id": row["feedback_id"],
         "channel": row["channel"],
         "created_at": row["created_at"].isoformat(),
@@ -177,6 +195,24 @@ def feedback_row(feedback_id: str) -> dict[str, Any]:
         "rating": None if pd.isna(row["rating"]) else int(row["rating"]),
         "text": row["text"],
     }
+    preds = predictions()
+    if preds is not None and feedback_id in preds.index:
+        pred = preds.loc[feedback_id]
+        if isinstance(pred, pd.DataFrame):
+            pred = pred.iloc[0]
+        tax = briefs().get("taxonomy", {})
+        issue_id = str(pred["issue_type_id"])
+        info = tax.get(issue_id, {})
+        out.update(
+            {
+                "issue_type_id": issue_id,
+                "issue_type": info.get("issue_type", issue_id),
+                "owner_function": info.get("owner_function", ""),
+                "severity": str(pred["severity"]),
+                "actionable": int(pred["actionable"]),
+            }
+        )
+    return out
 
 
 @app.get("/api/summary")

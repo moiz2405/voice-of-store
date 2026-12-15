@@ -43,7 +43,7 @@ ESCALATION_RULE = (
 
 LIMITATIONS = [
     "18.5% of feedback rows name no store and no locality, so they can never become flag evidence.",
-    "A flag needs at least two records from the same store and week; a fast-decaying incident can be missed.",
+    "A flag needs at least two records from the same store, week and issue type; a fast-decaying incident can be missed.",
     "Feedback is unverified: one angry review is not proof of a systemic problem.",
     "All data is synthetic; nothing here is a judgement about a named person.",
 ]
@@ -63,12 +63,28 @@ def _quotes(df: pd.DataFrame, stores: pd.DataFrame, k: int = QUOTES) -> list[dic
                 "channel": row.channel,
                 "store_id": row.store_att,
                 "store_name": stores.set_index("store_id").store_name.get(row.store_att, ""),
+                "issue_type_id": row.issue_type_id,
+                "severity": row.severity,
+                "actionable": int(row.actionable) if pd.notna(row.actionable) else 0,
                 "text": " ".join(str(row.text).split())[:220] + ("..." if len(str(row.text)) > 220 else ""),
             }
         )
         if len(picked) >= k:
             break
     return picked
+
+
+def _flag_rows(flags: pd.DataFrame, metrics: dict[tuple[str, str, str], dict]) -> list[dict]:
+    """Flag CSV rows as JSON with store/region and causal context metrics attached."""
+    if not len(flags):
+        return []
+    rows = flags.assign(
+        as_of_week_start=flags["as_of_week_start"].dt.date.astype(str)
+    ).to_dict("records")
+    for row in rows:
+        key = (str(row["as_of_week_start"]), str(row["store_id"]), str(row["issue_type_id"]))
+        row.update(metrics.get(key, {}))
+    return rows
 
 
 def build(feedback_path: str, out_path: str, predictions_path: str | None = None,
@@ -117,8 +133,13 @@ def build(feedback_path: str, out_path: str, predictions_path: str | None = None
         return f"{a.day} {a:%b}\u2013{b.day} {b:%b %Y}"
 
     briefs: dict[str, dict[str, dict]] = {r: {} for r in regions}
+    flag_metrics: dict[tuple[str, str, str], dict] = {}
     for wk in weeks.itertuples():
         week_fb = fb[fb["week_start"] == wk.week_start]
+        week_total_n = int(len(week_fb))
+        chain_counts = week_fb.groupby("issue_type_id").size()
+        prior_2w = fb[(fb["week_index"] >= wk.week_index - 2) & (fb["week_index"] < wk.week_index)]
+        prior_counts = prior_2w.groupby(["store_att", "issue_type_id"]).size()
         prev_week = fb[fb["week_index"] == wk.week_index - 1]
         idx = int(wk.week_index) - 1
         for region in regions:
@@ -127,6 +148,7 @@ def build(feedback_path: str, out_path: str, predictions_path: str | None = None
                 continue
             prev = prev_week[prev_week["region"] == region]
             vol = len(cur)
+            actionable_total = int((cur["actionable"] == 1).sum())
             cnt = cur.groupby("issue_type_id").size()
             cnt_prev = prev.groupby("issue_type_id").size()
             sev = cur.groupby("issue_type_id")["severity"].agg(
@@ -143,6 +165,7 @@ def build(feedback_path: str, out_path: str, predictions_path: str | None = None
                 severity = sev.get(itype, "low")
                 score = share * 1000 * SEV_WEIGHT.get(severity, 1.0) * (1 + np.log1p(max(trend_ratio, 0.1)))
                 cell = cur[cur["issue_type_id"] == itype]
+                actionable_count = int((cell["actionable"] == 1).sum())
                 by_store = cell.groupby("store_att").size().sort_values(ascending=False)
                 mix = cell["severity"].value_counts().to_dict()
                 rows.append(
@@ -153,6 +176,8 @@ def build(feedback_path: str, out_path: str, predictions_path: str | None = None
                         "severity": severity,
                         "policy_floor": taxonomy.policy_severity_floor.get(itype, "low"),
                         "count": int(n),
+                        "actionable_count": actionable_count,
+                        "actionable_rate": round(float(actionable_count / n), 4) if n else 0.0,
                         "distinct_texts": int(cell["text_norm"].nunique()),
                         "share": round(float(share), 4),
                         "count_prev_week": n_prev,
@@ -178,9 +203,8 @@ def build(feedback_path: str, out_path: str, predictions_path: str | None = None
             top = rows[:TOP_ISSUES]
 
             routing: dict[str, int] = {}
-            for itype, n in cnt.items():
-                if itype.startswith("NI"):
-                    continue
+            actionable_cur = cur[(cur["actionable"] == 1) & (~cur["issue_type_id"].str.startswith("NI"))]
+            for itype, n in actionable_cur.groupby("issue_type_id").size().items():
                 owner = owner_of.get(itype, "Unassigned")
                 routing[owner] = routing.get(owner, 0) + int(n)
             routing_rows = sorted(
@@ -194,18 +218,50 @@ def build(feedback_path: str, out_path: str, predictions_path: str | None = None
             if len(wk_flags):
                 wk_flags = wk_flags.assign(region=wk_flags["store_id"].map(store_meta.region))
                 wk_flags = wk_flags[wk_flags["region"] == region]
-            emerging = [
-                {
-                    "store_id": r.store_id,
-                    "store_name": store_meta.store_name.get(r.store_id, ""),
-                    "issue_type_id": r.issue_type_id,
+            emerging = []
+            for r in (wk_flags.itertuples() if len(wk_flags) else []):
+                ids = str(r.evidence_feedback_ids).split(";")
+                store_cur = cur[cur["store_att"] == r.store_id]
+                store_week_volume = int(len(store_cur))
+                issue_count = int((store_cur["issue_type_id"] == r.issue_type_id).sum())
+                local_share = issue_count / store_week_volume if store_week_volume else 0.0
+                chain_count = int(chain_counts.get(r.issue_type_id, 0))
+                chain_share = chain_count / week_total_n if week_total_n else 0.0
+                lift = local_share / chain_share if chain_share > 0 else 0.0
+                prior_2w_count = int(prior_counts.get((r.store_id, r.issue_type_id), 0))
+                store_name = store_meta.store_name.get(r.store_id, "")
+                store_format = store_meta["format"].get(r.store_id, "")
+                metrics = {
+                    "evidence_count": len(ids),
+                    "issue_count": issue_count,
+                    "store_week_volume": store_week_volume,
+                    "local_share": round(local_share, 4),
+                    "chain_share": round(chain_share, 4),
+                    "lift": round(lift, 2),
+                    "prior_2w_count": prior_2w_count,
+                }
+                flag_metrics[(wk_str, r.store_id, r.issue_type_id)] = {
+                    **metrics,
+                    "region": region,
+                    "week_index": int(wk.week_index),
+                    "store_name": store_name,
+                    "store_format": store_format,
                     "issue_type": taxonomy.issue_type.get(r.issue_type_id, r.issue_type_id),
                     "owner_function": taxonomy.owner_function.get(r.issue_type_id, ""),
-                    "confidence": float(r.confidence),
-                    "evidence_feedback_ids": str(r.evidence_feedback_ids).split(";"),
                 }
-                for r in (wk_flags.itertuples() if len(wk_flags) else [])
-            ]
+                emerging.append(
+                    {
+                        "store_id": r.store_id,
+                        "store_name": store_name,
+                        "store_format": store_format,
+                        "issue_type_id": r.issue_type_id,
+                        "issue_type": taxonomy.issue_type.get(r.issue_type_id, r.issue_type_id),
+                        "owner_function": taxonomy.owner_function.get(r.issue_type_id, ""),
+                        "confidence": float(r.confidence),
+                        "evidence_feedback_ids": ids,
+                        **metrics,
+                    }
+                )
             briefs[region][wk_str] = {
                 "week_index": int(wk.week_index),
                 "week_start": wk_str,
@@ -213,6 +269,8 @@ def build(feedback_path: str, out_path: str, predictions_path: str | None = None
                 "week_label": label(wk),
                 "volume": int(vol),
                 "volume_prev": int(len(prev)),
+                "actionable_count": actionable_total,
+                "actionable_share": round(float(actionable_total / vol), 4) if vol else 0.0,
                 "volume_history": volume_series(region, idx),
                 "severity_mix": {s: int(week_mix.get(s, 0)) for s in SEVERITIES},
                 "routing": routing_rows,
@@ -258,9 +316,7 @@ def build(feedback_path: str, out_path: str, predictions_path: str | None = None
         "escalation_rule": ESCALATION_RULE,
         "limitations": LIMITATIONS,
         "precision_statement": precision,
-        "flags": flags.assign(
-            as_of_week_start=flags["as_of_week_start"].dt.date.astype(str) if len(flags) else []
-        ).to_dict("records") if len(flags) else [],
+        "flags": _flag_rows(flags, flag_metrics),
         "briefs": briefs,
         "sources": {"feedback": feedback_path, "predictions": predictions_path, "flags": flags_path},
     }

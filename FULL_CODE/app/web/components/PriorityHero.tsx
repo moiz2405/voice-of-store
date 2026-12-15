@@ -2,6 +2,7 @@
 
 import type { Issue } from "@/lib/types";
 import { Sparkline } from "./Sparkline";
+import { ActionableBadge } from "./ActionableBadge";
 import { ArrowUpRight } from "./icons";
 
 const TREND_WORD = { up: "rising", down: "easing", flat: "steady" } as const;
@@ -39,6 +40,7 @@ export function PriorityHero({
         <span>Fix first</span>
         <span className="dot" />
         <span className={`sev ${issue.severity}`}>{issue.severity}</span>
+        <ActionableBadge issue={issue} />
         <span className="dot" />
         <span>{issue.owner_function}</span>
       </div>
@@ -55,14 +57,25 @@ export function PriorityHero({
           <span>of {`this region's`} feedback</span>
         </div>
         <div className="fact">
+          <b>{issue.actionable_count ?? 0}</b>
+          <span>actionable reports</span>
+        </div>
+        <div className="fact">
           <b className={delta > 0 ? "up" : delta < 0 ? "down" : ""}>
             {delta === 0 ? "—" : `${delta > 0 ? "+" : "−"}${Math.abs(delta)}`}
           </b>
           <span>{TREND_WORD[issue.trend]} vs last week</span>
         </div>
         <div className="hero-spark">
-          <Sparkline data={issue.history} labels={labels} width={200} height={52} unit=" reports" />
-          <span className="cap">12 weeks</span>
+          <Sparkline
+            data={issue.history}
+            labels={labels}
+            width={240}
+            height={96}
+            unit=" reports"
+            showAxes
+          />
+          <span className="cap">Last {issue.history.length} weeks</span>
         </div>
       </div>
 

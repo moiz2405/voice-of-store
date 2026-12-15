@@ -21,8 +21,7 @@ type Props = {
 };
 
 /**
- * The season as a filmstrip: wheel, drag or arrow through the weeks.
- * The week under the saffron playhead is the one on the page.
+ * The season as a filmstrip: click a week, or wheel, drag or arrow through it.
  */
 export function WeekRail({ weeks, value, onChange, flagsByWeek, totalFlags }: Props) {
   const viewport = useRef<HTMLDivElement | null>(null);
@@ -133,7 +132,7 @@ export function WeekRail({ weeks, value, onChange, flagsByWeek, totalFlags }: Pr
     if (!vp) return;
     drag.current = { active: true, startX: e.clientX, startLeft: vp.scrollLeft, moved: false };
     suppressClick.current = false;
-    vp.setPointerCapture(e.pointerId);
+    // Capture only once a drag actually starts, so plain clicks still land on cells.
   };
 
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -141,16 +140,35 @@ export function WeekRail({ weeks, value, onChange, flagsByWeek, totalFlags }: Pr
     const vp = viewport.current;
     if (!vp) return;
     const dx = e.clientX - drag.current.startX;
-    if (Math.abs(dx) > 4) drag.current.moved = true;
+    if (!drag.current.moved && Math.abs(dx) > 4) {
+      drag.current.moved = true;
+      suppressClick.current = true;
+      try {
+        vp.setPointerCapture(e.pointerId);
+      } catch {
+        /* pointer may already be released */
+      }
+    }
+    if (!drag.current.moved) return;
     vp.scrollLeft = drag.current.startLeft - dx;
   };
 
   const endDrag = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!drag.current.active) return;
+    const moved = drag.current.moved;
     drag.current.active = false;
-    if (drag.current.moved) suppressClick.current = true;
-    viewport.current?.releasePointerCapture(e.pointerId);
-    commit();
+    drag.current.moved = false;
+    if (moved) {
+      suppressClick.current = true;
+      try {
+        if (viewport.current?.hasPointerCapture(e.pointerId)) {
+          viewport.current.releasePointerCapture(e.pointerId);
+        }
+      } catch {
+        /* pointer capture already released */
+      }
+      commit();
+    }
   };
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -230,7 +248,7 @@ export function WeekRail({ weeks, value, onChange, flagsByWeek, totalFlags }: Pr
           className="weekrail-viewport"
           role="listbox"
           tabIndex={0}
-          aria-label="Week timeline — scroll, drag or use the arrow keys"
+          aria-label="Week timeline — click a week, or scroll, drag or use the arrow keys"
           aria-activedescendant={active ? `wr-cell-${active.week_start}` : undefined}
           onKeyDown={onKeyDown}
           onPointerDown={onPointerDown}
@@ -296,18 +314,15 @@ export function WeekRail({ weeks, value, onChange, flagsByWeek, totalFlags }: Pr
             </div>
           </div>
         </div>
-
-        <span className="weekrail-playhead" aria-hidden="true" />
       </div>
 
       <div className="weekrail-foot">
         <span className="weekrail-hint">
-          Scroll or drag the strip
+          Click a week, or scroll / drag the strip
           <span className="weekrail-keys">
             <kbd>←</kbd>
             <kbd>→</kbd>
           </span>
-          to travel
         </span>
         <span className="weekrail-season">
           {activeFlags > 0

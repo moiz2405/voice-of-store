@@ -1,19 +1,22 @@
 "use client";
 
 import type { Emerging } from "@/lib/types";
+import { flagContextParts } from "@/lib/format";
 import { Check } from "./icons";
 
 export function WatchList({
   emerging,
   onOpenQuote,
+  title = "Watchlist",
 }: {
   emerging: Emerging[];
   onOpenQuote: (id: string) => void;
+  title?: string;
 }) {
   return (
     <section className="side-card">
       <div className="side-head">
-        <h3>Watchlist</h3>
+        <h3>{title}</h3>
         <span className="side-count">{emerging.length}</span>
       </div>
 
@@ -25,21 +28,35 @@ export function WatchList({
           Nothing at a single store is rising unusually this week.
         </p>
       ) : (
-        emerging.map((e) => (
+        emerging.map((e) => {
+          const context = flagContextParts(e);
+          return (
           <div className="watch-item" key={`${e.store_id}-${e.issue_type_id}`}>
             <div className="watch-top">
               <h4>{e.issue_type}</h4>
-              <span className="conf">{(e.confidence * 100).toFixed(0)}%</span>
+              <span className="watch-flag-meta">
+                <span className="flag-pill">Flag</span>
+                <span className="conf">{(e.confidence * 100).toFixed(0)}%</span>
+              </span>
             </div>
             <p className="watch-where">
-              {e.store_name} · {e.owner_function}
+              {e.store_name}
+              {e.store_format ? ` · ${e.store_format}` : ""} · {e.owner_function}
             </p>
+            {context.length > 0 && (
+              <p className="watch-context">
+                {context.map((part) => (
+                  <span key={part}>{part}</span>
+                ))}
+              </p>
+            )}
             <div className="meter" aria-hidden="true">
               <i style={{ width: `${Math.max(4, e.confidence * 100)}%` }} />
             </div>
             <details className="flag-ev">
               <summary>
-                Evidence · {e.evidence_feedback_ids.length} record{e.evidence_feedback_ids.length === 1 ? "" : "s"}
+                Evidence · {e.evidence_feedback_ids.length} record{e.evidence_feedback_ids.length === 1 ? "" : "s"} ·
+                same store, week &amp; issue
               </summary>
               <div className="chips">
                 {e.evidence_feedback_ids.map((id) => (
@@ -50,7 +67,8 @@ export function WatchList({
               </div>
             </details>
           </div>
-        ))
+          );
+        })
       )}
     </section>
   );
