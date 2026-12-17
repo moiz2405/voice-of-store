@@ -11,7 +11,6 @@ import argparse
 import os
 import re
 import shutil
-import subprocess
 import sys
 import tempfile
 import time
@@ -183,7 +182,8 @@ def t4_no_hardcode():
     banned = re.compile(r"\b(ST-[A-Z0-9]{5}|FB-[A-Z0-9]{8}|202[5-9]-\d{2}-\d{2})\b")
     for name in ("detect.py", "classify.py"):
         path = os.path.join(ROOT, "FULL_CODE", name)
-        text = open(path, encoding="utf-8").read()
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
         hits = banned.findall(text)
         check(f"T4 no hard-coded ids/dates in {name}", not hits, str(hits[:5]))
 
@@ -224,7 +224,7 @@ def t_actionable(pack, sub_dir):
         }
     )
     issue = np.array(["IT15", "IT15", "IT24", "NI01"])
-    sev, act = classify.resolve(issue, np.array(["low"] * 4), np.ones(4), df, pack["taxonomy"])
+    _, act = classify.resolve(issue, np.array(["low"] * 4), np.ones(4), df, pack["taxonomy"])
     expected = [0, 1, 1, 0]
     check(
         "T-actionable code gates: real / routable / store-or-order-type",

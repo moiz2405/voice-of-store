@@ -49,24 +49,25 @@ LIMITATIONS = [
 ]
 
 
-def _quotes(df: pd.DataFrame, stores: pd.DataFrame, k: int = QUOTES) -> list[dict]:
+def _quotes(df: pd.DataFrame, store_meta: pd.DataFrame, k: int = QUOTES) -> list[dict]:
     picked = []
     seen = set()
-    for row in df.sort_values("confidence", ascending=False).itertuples():
+    for row in df.sort_values("confidence", ascending=False, kind="mergesort").itertuples():
         key = row.text_norm[:60]
         if key in seen:
             continue
         seen.add(key)
+        text = " ".join(str(row.text).split())
         picked.append(
             {
                 "feedback_id": row.feedback_id,
                 "channel": row.channel,
                 "store_id": row.store_att,
-                "store_name": stores.set_index("store_id").store_name.get(row.store_att, ""),
+                "store_name": store_meta.store_name.get(row.store_att, ""),
                 "issue_type_id": row.issue_type_id,
                 "severity": row.severity,
                 "actionable": int(row.actionable) if pd.notna(row.actionable) else 0,
-                "text": " ".join(str(row.text).split())[:220] + ("..." if len(str(row.text)) > 220 else ""),
+                "text": text[:220] + ("..." if len(text) > 220 else ""),
             }
         )
         if len(picked) >= k:
@@ -166,7 +167,7 @@ def build(feedback_path: str, out_path: str, predictions_path: str | None = None
                 score = share * 1000 * SEV_WEIGHT.get(severity, 1.0) * (1 + np.log1p(max(trend_ratio, 0.1)))
                 cell = cur[cur["issue_type_id"] == itype]
                 actionable_count = int((cell["actionable"] == 1).sum())
-                by_store = cell.groupby("store_att").size().sort_values(ascending=False)
+                by_store = cell.groupby("store_att").size().sort_values(ascending=False, kind="mergesort")
                 mix = cell["severity"].value_counts().to_dict()
                 rows.append(
                     {
@@ -196,7 +197,7 @@ def build(feedback_path: str, out_path: str, predictions_path: str | None = None
                             for sid, c in by_store.head(3).items()
                             if isinstance(sid, str)
                         ],
-                        "quotes": _quotes(cell, pack["stores"]),
+                        "quotes": _quotes(cell, store_meta),
                     }
                 )
             rows.sort(key=lambda r: r["score"], reverse=True)

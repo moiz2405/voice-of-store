@@ -1,5 +1,4 @@
 import os, sys
-import numpy as np, pandas as pd
 from sklearn.metrics import f1_score, classification_report
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 from FULL_CODE.utils.core import load_pack
@@ -11,7 +10,6 @@ fb = classify.prepare(pack)
 dl = pack["labels"].merge(fb, on="feedback_id", how="left")
 wk = dl["week_index"].astype(float)
 print("week quantiles:", wk.quantile([0.5, 0.7, 0.75, 0.8]).to_dict())
-X = None
 preds = classify.predict(pack, model, fb=fb)
 pmap = dict(zip(preds.feedback_id, preds.issue_type_id))
 dl["pred"] = dl.feedback_id.map(pmap)

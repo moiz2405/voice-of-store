@@ -65,6 +65,7 @@ export function WatchlistPage() {
                     : String(flag.evidence_feedback_ids || "")
                         .split(";")
                         .filter(Boolean);
+                  const context = flagContextParts(flag);
                   return (
                     <li
                       key={`${flag.as_of_week_start}-${flag.store_id}-${flag.issue_type_id}`}
@@ -86,8 +87,8 @@ export function WatchlistPage() {
                           {flag.store_name ?? storeNames[flag.store_id] ?? flag.store_id}
                           {flag.owner_function ? ` · ${flag.owner_function}` : ""}
                         </span>
-                        {flagContextParts(flag).length > 0 && (
-                          <span className="ledger-context">{flagContextParts(flag).join(" · ")}</span>
+                        {context.length > 0 && (
+                          <span className="ledger-context">{context.join(" · ")}</span>
                         )}
                         <details className="flag-ev">
                           <summary>

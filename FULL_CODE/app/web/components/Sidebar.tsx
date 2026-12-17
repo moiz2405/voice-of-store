@@ -3,7 +3,7 @@
 import type { ReactElement } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { NAV_ITEMS, withContext, type NavKey } from "@/lib/nav";
+import { NAV_ITEMS, navItemForPath, withContext, type NavKey } from "@/lib/nav";
 import { useDashboard } from "./DashboardContext";
 import {
   ActionIcon,
@@ -46,7 +46,7 @@ export function Sidebar({
 }: Props) {
   const pathname = usePathname();
   const { brief } = useDashboard();
-  const normalized = pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
+  const activeKey = navItemForPath(pathname).key;
 
   const counts: Partial<Record<NavKey, number>> = {
     issues: brief?.top_issues?.length,
@@ -57,9 +57,6 @@ export function Sidebar({
       : undefined,
     watchlist: brief?.emerging?.length,
   };
-
-  const isActive = (href: string) =>
-    href === "/" ? normalized === "/" : normalized === href || normalized.startsWith(`${href}/`);
 
   return (
     <aside
@@ -96,7 +93,7 @@ export function Sidebar({
       <nav className="side-nav" aria-label="Primary navigation">
         {NAV_ITEMS.map((item) => {
           const Icon = NAV_ICONS[item.key];
-          const active = isActive(item.href);
+          const active = item.key === activeKey;
           const count = counts[item.key];
           return (
             <Link

@@ -142,8 +142,10 @@ def attribute_stores(fb: pd.DataFrame, stores: pd.DataFrame) -> pd.DataFrame:
         found = out.loc[missing, "text_norm"].map(_find)
         out.loc[missing, "store_att"] = found
         out.loc[missing & found.notna(), "store_src"] = "locality"
-    out["format"] = out["store_att"].map(dict(zip(stores.store_id, stores["format"])))
-    out["region"] = out["store_att"].map(dict(zip(stores.store_id, stores["region"])))
+    fmt_map = dict(zip(stores.store_id, stores["format"]))
+    region_map = dict(zip(stores.store_id, stores["region"]))
+    out["format"] = out["store_att"].map(fmt_map)
+    out["region"] = out["store_att"].map(region_map)
     return out
 
 
@@ -217,8 +219,3 @@ def evidence_status(
     if n_valid < 2:
         reasons.insert(0, f"only {n_valid} cited id(s) pass all four checks (need 2)")
     return {"n_valid": n_valid, "rows": rows, "reasons": reasons, "valid": n_valid >= 2}
-
-
-def write_csv(df: pd.DataFrame, path: str) -> None:
-    os.makedirs(os.path.dirname(os.path.abspath(path)) or ".", exist_ok=True)
-    df.to_csv(path, index=False)

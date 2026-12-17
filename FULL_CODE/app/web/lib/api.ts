@@ -13,8 +13,6 @@ async function get<T>(path: string): Promise<T> {
 
 export const api = {
   meta: () => get<Meta>("/api/meta"),
-  brief: (region: string, week?: string) =>
-    get<Brief>(`/api/brief/${encodeURIComponent(region)}${week ? `?week=${week}` : ""}`),
   briefs: (region: string) =>
     get<{ region: string; weeks: Record<string, Brief> }>(
       `/api/briefs/${encodeURIComponent(region)}`

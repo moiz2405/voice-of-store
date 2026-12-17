@@ -2,7 +2,6 @@
 import os
 import sys
 
-import numpy as np
 from scipy import sparse
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
@@ -28,7 +27,7 @@ base = sparse.hstack([word.transform(lab.text_norm), char.transform(lab.text_nor
 
 meta = meta_matrix(lab)
 scaled = StandardScaler(with_mean=False).fit_transform(meta)
-chan = meta_matrix(lab)[:, :4]  # channel one-hot is the first four columns
+chan = meta[:, :4]  # channel one-hot is the first four columns
 
 for name, extra, C in [
     ("no meta       C=8", None, 8),

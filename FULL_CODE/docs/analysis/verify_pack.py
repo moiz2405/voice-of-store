@@ -7,7 +7,6 @@ import argparse
 import re
 import sys
 
-import numpy as np
 import pandas as pd
 
 if hasattr(sys.stdout, "reconfigure"):

@@ -37,7 +37,7 @@ def _copy_pack(src_dir: str, dst: str) -> None:
             shutil.copy(p, os.path.join(dst, name))
 
 
-def _inject(fb: pd.DataFrame, store_id: str, issue_type: str, week, k: int,
+def _inject(fb: pd.DataFrame, store_id: str, week, k: int,
             pool: list[str], rng: random.Random, tag: str) -> pd.DataFrame:
     rows = []
     for i in range(k):
@@ -90,7 +90,7 @@ def main() -> None:
             continue
         with tempfile.TemporaryDirectory() as tmp:
             _copy_pack(pack["dir"], tmp)
-            injected = _inject(fb, store_id, itype, week, k, pool, rng, f"{i:02d}")
+            injected = _inject(fb, store_id, week, k, pool, rng, f"{i:02d}")
             injected.to_csv(os.path.join(tmp, "feedback.csv"), index=False)
             p = load_pack(os.path.join(tmp, "feedback.csv"))
             got = None

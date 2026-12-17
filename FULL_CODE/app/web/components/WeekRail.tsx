@@ -2,15 +2,8 @@
 
 import { useCallback, useEffect, useRef } from "react";
 import type { Week } from "@/lib/types";
-import { weekLabel } from "@/lib/format";
+import { MONTHS, isoParts, weekLabel } from "@/lib/format";
 import { ChevronLeft, ChevronRight } from "@/components/icons";
-
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-function isoParts(iso: string) {
-  const d = new Date(`${iso}T00:00:00Z`);
-  return { day: d.getUTCDate(), month: d.getUTCMonth(), year: d.getUTCFullYear() };
-}
 
 type Props = {
   weeks: Week[];
@@ -278,7 +271,7 @@ export function WeekRail({ weeks, value, onChange, flagsByWeek, totalFlags }: Pr
 
             <div className="wr-cells">
               {weeks.map((w, i) => {
-                const parts = isoParts(w.week_start);
+                const p = isoParts(w.week_start);
                 const selected = w.week_start === value;
                 const flags = flagsByWeek[w.week_start] ?? 0;
                 return (
@@ -299,8 +292,8 @@ export function WeekRail({ weeks, value, onChange, flagsByWeek, totalFlags }: Pr
                     onClick={() => choose(i)}
                   >
                     <span className="wr-wk">W{String(w.week_index).padStart(2, "0")}</span>
-                    <span className="wr-day">{parts.day}</span>
-                    <span className="wr-mo">{MONTHS[parts.month]}</span>
+                    <span className="wr-day">{p.day}</span>
+                    <span className="wr-mo">{MONTHS[p.month]}</span>
                     {flags > 0 && (
                       <span
                         className="wr-flag"

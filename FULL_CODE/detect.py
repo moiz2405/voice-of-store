@@ -53,7 +53,7 @@ COOLDOWN_WEEKS = 2  # do not re-flag a cell that was flagged in the previous N w
 
 def _cell_table(fb: pd.DataFrame, proba: pd.DataFrame, it_cols: list[str]) -> pd.DataFrame:
     """One row per (store, week, issue type) with soft and hard counts."""
-    base = fb[["store_att", "week_start", "issue_type_id", "confidence"]].copy()
+    base = fb[["store_att", "week_start", "issue_type_id"]].copy()
     base = base[base["store_att"].notna()]
     if base.empty:
         return pd.DataFrame(columns=["store_att", "week_start", "type", "n_soft", "n_hard"])

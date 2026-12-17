@@ -45,6 +45,8 @@ def validate(preds: pd.DataFrame, flags: pd.DataFrame, fb: pd.DataFrame) -> list
     problems = []
     if list(preds.columns[:4]) != PRED_COLUMNS:
         problems.append(f"predictions header is {list(preds.columns)}, expected {PRED_COLUMNS}")
+    if not set(PRED_COLUMNS).issubset(preds.columns):
+        return problems
     if preds["feedback_id"].duplicated().any():
         problems.append(f"{int(preds['feedback_id'].duplicated().sum())} duplicate feedback_id")
     missing = set(fb["feedback_id"]) - set(preds["feedback_id"])
@@ -60,6 +62,8 @@ def validate(preds: pd.DataFrame, flags: pd.DataFrame, fb: pd.DataFrame) -> list
         problems.append("actionable must be 0/1")
     if list(flags.columns) != FLAG_COLUMNS:
         problems.append(f"flags header is {list(flags.columns)}, expected {FLAG_COLUMNS}")
+    if len(flags) and not set(FLAG_COLUMNS).issubset(flags.columns):
+        return problems
     if len(flags):
         dup = flags.duplicated(subset=["as_of_week_start", "store_id", "issue_type_id"]).sum()
         if dup:
@@ -120,7 +124,7 @@ def evidence_block(flags: pd.DataFrame, fb: pd.DataFrame, labels: pd.Series, sto
     }, details
 
 
-def lead_block(flags: pd.DataFrame, details: list[dict], incidents: pd.DataFrame,
+def lead_block(details: list[dict], incidents: pd.DataFrame,
                scored_weeks: set) -> dict:
     valid = {(pd.Timestamp(d["as_of_week_start"]), d["store_id"], d["issue_type_id"])
              for d in details if d["valid"]}
@@ -178,7 +182,10 @@ def main() -> None:
     pack = load_pack(feedback_path)
     preds = pd.read_csv(args.submission)
     flags = pd.read_csv(flags_path, dtype={"as_of_week_start": str, "store_id": str})
-    flags = flags[FLAG_COLUMNS] if len(flags) else pd.DataFrame(columns=FLAG_COLUMNS)
+    if len(flags) and set(FLAG_COLUMNS).issubset(flags.columns):
+        flags = flags[FLAG_COLUMNS]
+    elif not len(flags):
+        flags = pd.DataFrame(columns=FLAG_COLUMNS)
     truth = pd.read_csv(args.truth)
 
     problems = validate(preds, flags, pack["feedback"])
@@ -212,7 +219,7 @@ def main() -> None:
     inc_path = args.incidents or os.path.join(pack["dir"], "emerging_incidents_train.csv")
     if os.path.exists(inc_path):
         incidents = pd.read_csv(inc_path)
-        report["lead_block"] = lead_block(flags, details, incidents, weeks_of_truth)
+        report["lead_block"] = lead_block(details, incidents, weeks_of_truth)
     else:
         report["lead_block"] = {"note": "no incident key available; lead score cannot be computed"}
 

@@ -1,78 +1,48 @@
-# Voice-of-Store Engine — R5 (Saffron Retail)
+# Voice-of-Store — R5 (Saffron Retail)
 
-Turns 39,769 messy, multi-channel, code-mixed feedback records from 60 stores over 26 weeks into:
+This is our R5 submission for the Saffron Retail Voice-of-Store problem. It takes 39,769 feedback rows from 60 stores over 26 weeks — in-app, online reviews, call-centre tickets and staff notes, in English, Hindi and code-mixed text — and turns them into:
 
-1. **one label triple per record** — issue type (IT01–IT30 / NI01–NI03), severity, actionable 0/1;
-2. **a causal emerging-issue flag stream** — at most 3 flags per week, each backed by ≥2 records from that
-   store, that week and that issue type, using only feedback up to that week's Sunday;
-3. **a weekly one-page brief per region** — top-5 issues, evidence quotes, affected stores, trend arrow,
-   owning function, severity and the escalation rule;
-4. **a precision statement** — of the records we marked actionable, how many truly are.
+- one label triple per row: issue type (`IT01`–`IT30` / `NI01`–`NI03`), severity and actionable `0/1`;
+- a weekly emerging-issue flag stream: at most 3 flags per week, each backed by at least 2 cited records from that store, week and issue type;
+- weekly regional briefs with top issues, evidence quotes, affected stores, trend, owner and escalation rule;
+- a precision statement for the actionable claims.
 
-Everything is reproducible from a clean clone with the data in `data/`. No downloads, no network at run time,
-no hard-coded dates, store ids or feedback ids.
-
----
-
-## Results
-
-| Measure | Value |
-| --- | --- |
-| **Classification, forward holdout** (train weeks 1–10 → test 11–13) | **0.908 composite** — issue macro-F1 0.893, severity weighted-F1 0.902, actionable F1 0.942 |
-| Public incident (EX-1, IT17 @ Kankarbagh) | caught **2026-05-11**, naive detector 2026-05-18 → **+1 week** |
-| Flags | 78 over 26 weeks (39 per half, ≤3/week), **all pass the evidence rule**, 39 distinct cells |
-| Public-run score (`score.json`) | 0.799 — but that classification block is **in-sample** (the public labels are the training data) |
-| **Detector sensitivity** (injected incidents, `tests/inject_incidents.py`) | **6/6 caught at the onset week** for incidents producing ≥3 records; **0/4** at 2 records |
-| **Honest estimate** `0.6×0.908 + 0.4×0.50` | **0.745** (reference baseline: 0.480) |
-
-The held-out number is the one to quote for classification; the public-run score is only useful for the lead
-half, where it exercises exactly one incident.
-
----
-
-## Demo
-
-![Voice-of-Store dashboard](FULL_CODE/docs/dashboard-south-week16.png)
-
-*South region, week 16 (2026-07-13).* One card answers the week's question — **Out of stock / empty shelves**,
-18 reports, 5.7% of the region, owner Supply Chain — followed by the rest of the queue, the watchlist, where the
-work lands and what happens next. The watchlist flag is the refrigeration incident at **Saffron Market RS Puram**,
-the same store-week the analysis found independently.
-
-Everything deeper is one click away: an issue opens its detail dialog (12-week chart, severity split, stores, every
-quote); a quote or evidence chip opens the source record — here a staff shift note: "fyi dairy chiller warm in
-night shift, temp log nt filled, curd sour"; the Model chip opens the scoring method and its limits. `Ctrl/Cmd-P`
-prints the one-page regional brief.
-
-**Interaction details** — deep links (`?region=South&week=2026-07-13`), `←/→` to step weeks, `Esc` to close dialogs,
-copy-link, sparkline tooltips, and a team/section layout that keeps the first screen to roughly a dozen numbers.
-
----
+Once the Python and Node dependencies are installed, everything runs locally from the CSVs. The detector never calls the network, and it only reads the files in the folder containing `--feedback`.
 
 ## Quick start
 
-```bash
-# 0. data: put the pack's six CSVs in ./data  (they are gitignored, see "Data" below)
-# 1. train the classifier (writes FULL_CODE/artifacts/r5_clf.joblib, ~14 MB)
-python FULL_CODE/classify.py --feedback data/feedback.csv --train
+The six CSVs from the pack aren't committed. Put them in `data/` next to this README. If you're in the workspace where they already sit under `official_hackathon_datasets/data/`, link them once:
 
-# 2. build the three submission files (prediction for every row + 26-week detector replay)
+```bash
+ln -s official_hackathon_datasets/data data
+```
+
+You'll need Python 3.10+ with `pandas`, `numpy`, `scipy`, `scikit-learn`, `joblib`, `fastapi`, `uvicorn` and `httpx`. For the dashboard, use Node 20.9 or newer (Next 16 requires it).
+
+```bash
+# Build the submission files. Reuses the committed model; trains if it's missing.
 python FULL_CODE/pipeline.py --feedback data/feedback.csv --out submission
 
-# 3. score them
+# Score the public submission (writes score.json).
 python FULL_CODE/evaluate.py --submission submission/R5_predictions.csv \
-                            --truth data/feedback_labels_train.csv
+    --truth data/feedback_labels_train.csv --out score.json
 
-# 4. build the brief artefacts for the dashboard
+# Build the brief artefact served by the dashboard.
 python FULL_CODE/brief.py --feedback data/feedback.csv
 
-# 5. run the validation suite (schema, causality, evidence fixtures, budget, reproducibility)
+# Run the validation suite.
 python FULL_CODE/tests/run_tests.py
 
-# 6. the app
-uvicorn FULL_CODE.app.api.main:app --port 8000          # terminal 1
-cd FULL_CODE/app/web && npm ci && npm run dev            # terminal 2 -> http://localhost:3000
+# Start the API...
+uvicorn FULL_CODE.app.api.main:app --port 8000
+
+# ...and in another terminal the dashboard -> http://localhost:3000
+cd FULL_CODE/app/web
+npm ci
+npm run dev
 ```
+
+Want to retrain from scratch? `python FULL_CODE/classify.py --feedback data/feedback.csv --train` overwrites `FULL_CODE/artifacts/r5_clf.joblib`.
 
 One week of the detector, exactly as the jury runs it:
 
@@ -80,142 +50,89 @@ One week of the detector, exactly as the jury runs it:
 python FULL_CODE/detect.py --feedback data/feedback.csv --as-of 2026-07-13 --out week.csv
 ```
 
-`submission/detector_cmd.txt` holds that command with the placeholders `{feedback}`, `{asof}`, `{out}`.
+`submission/detector_cmd.txt` stores the same command with `{feedback}`, `{asof}` and `{out}` placeholders.
 
----
+If the API is missing an artefact it returns `503` with the command to build it. The API is read-only; `FULL_CODE/app/README.md` lists the endpoints.
 
-## Layout
+## The dashboard
 
-```
-README.md                  this file
-submission/                R5_predictions.csv, R5_emerging_flags.csv, detector_cmd.txt
-FULL_CODE/
-  classify.py              issue / severity / actionable model (trains + predicts)
-  detect.py                the emerging-issue detector (one week, causal, CLI contract)
-  pipeline.py              end-to-end: builds all three submission files
-  brief.py                 regional brief + routing artefacts (JSON for the app, source for print)
-  evaluate.py              spec-faithful scorer (classification + evidence + lead + flood)
-  artifacts/r5_clf.joblib  the trained model (committed, ~14 MB, no downloads)
-  utils/                   pack loader, week calendar, locality attribution, evidence checks
-  app/api/                 FastAPI read-only API over the artefacts
-  app/web/                 Next.js dashboard
-  tests/                   validation suite, disguiser, model-selection experiments
-  docs/                    PLAN.md, PLAN_REVIEW.md, DATA_FACTS.md and the analysis scripts
-```
+![Voice-of-Store dashboard](FULL_CODE/docs/dashboard-south-week16.png)
 
-## Data
+The dashboard is a weekly operating brief, not a wall of KPIs. The first card is the one issue to fix this week; below it are the rest of the queue, the watchlist, where the work lands and what happens next. Clicking an issue opens its detail dialog (12-week chart, severity split, stores, quotes); clicking a quote or evidence chip opens the source feedback record. `Ctrl/Cmd-P` prints the one-page regional brief. Deep links look like `?region=South&week=2026-07-13`; `←`/`→` step weeks and `Esc` closes dialogs.
 
-Put the six files from the pack in `data/` next to this README:
+## Results
 
-```
-data/feedback.csv  feedback_labels_train.csv  emerging_incidents_train.csv
-data/issue_taxonomy.csv  store_master.csv  week_calendar.csv
-```
+These are the numbers from the current `submission/` and `FULL_CODE/artifacts/r5_clf.joblib`.
 
-`data/` is gitignored. There is nothing else to download: the model is trained from
-`feedback_labels_train.csv` and committed as `FULL_CODE/artifacts/r5_clf.joblib`.
+| Check | Result |
+| --- | --- |
+| Forward holdout (train weeks 1–10 → test 11–13) | **0.908 composite**: issue macro-F1 0.893, severity weighted-F1 0.902 after the policy floor (0.891 raw), actionable F1 0.942 |
+| Public score (`score.json` on `submission/`) | **0.799 primary**: classification 0.998 (in-sample), lead 0.500, 3.0 flags/week, 78/78 flags evidence-valid |
+| Public incident EX-1 (IT17) | flagged 2026-05-11; naive detector 2026-05-18 (+1 week) |
+| Injected incidents (`FULL_CODE/artifacts/injector_results.csv`) | all 6 real-issue incidents with ≥3 records caught at onset; 0/4 with 2 records |
 
----
+Don't quote the 0.998 classification as a model quality number: the public labels are also the training data. The forward holdout is the honest classification estimate. The public lead score exercises a single incident, so treat it as a smoke test rather than a reliable estimate of hidden-half performance.
 
 ## How it works
 
-### Classifier (`classify.py`)
+### Classifier
 
-TF-IDF word(1,2) + char_wb(2,5) over the feedback text, three logistic regressions
-(issue `C=24`, severity `C=8`, actionable `C=8`), all `class_weight="balanced"`.
+Text only: TF-IDF word (1,2) + char_wb (2,5) features feeding three balanced logistic regressions for issue type, severity and actionable. Two rules stay in code because they are how the labels were built:
 
-Two rules are code rather than model, because they are how the labels were made:
+- severity is `max(policy floor, predicted impact)` using `issue_taxonomy.csv`; harm cues promote `high` to `critical` inside the safety types;
+- actionable is `1` only when the row is a real issue (`IT*`, never `NI*`), specific enough to act on, and routable (store known from `store_id` or recovered from locality text, or an order/app/payment/refund/loyalty issue).
 
-* **severity = max(policy floor, predicted impact)** using `issue_taxonomy.csv`
-  (0 floor violations in the 3,000 public labels); harm cues (`allergy`, `hospital`,
-  `assault`, …) promote `high → critical` inside the safety types;
-* **actionable = 1 iff** all three hold: (1) real issue — IT01–IT30, never NI01–NI03;
-  (2) specific — what/where/when details, scored by the model, never a generic rant;
-  (3) routable — store known from `store_id` or named in the text (locality recovery),
-  or an order/app/payment/refund/loyalty issue IT23–IT29. The last two gates are code,
-  not model, and holdout actionable F1 is **0.942** with 0 rule violations.
+We tested adding channel, rating, text length and store flags to the classifier. It hurt issue macro-F1 on the holdout (0.893 → 0.845–0.857), so we left it out; the experiments are in `FULL_CODE/tests/tune_issue*.py`.
 
-Metadata (channel, rating, length, store flags) was **measured and rejected**: it lowered issue macro-F1
-from 0.893 to 0.845–0.857 on the fixed split, because the text already encodes the channel and the dense
-columns swamp the sparse norms. The experiments are in `FULL_CODE/tests/tune_issue*.py`.
+### Detector
 
-### Detector (`detect.py`)
+`detect.py` runs one calendar week at a time. It slices the feedback to that week's Sunday 23:59:59 before doing anything, predicts labels with the same classifier, then ranks store × issue-type cells:
 
-For each week, using only rows up to that week's Sunday:
+- expected volume is the store's usual weekly volume × a chain-wide seasonality index;
+- candidates are scored with soft counts (`Σ P(type)`) and a Poisson tail against the same-week chain share;
+- a leave-one-out guard stops a chain-wide surge from excusing or hiding a single-store incident;
+- ranking is percentile-within-format so Express stores get a fair shot against Hyper stores;
+- at most 3 flags per week, each citing 2–5 records that pass the four evidence checks; flagged cells cool down for two weeks.
 
-1. **Exposure** `E(s,w)` = the store's usual weekly volume × a chain-wide seasonality index. Dividing the
-   seasonal surge out once is what stops a festival week from producing a shelf-full of false flags.
-2. **Soft counts** — `n_soft = Σ P(type|row)` for ranking; hard argmax counts for evidence. This matters
-   because the classes most likely to be planted (IT04, IT06, IT08, IT10) are exactly where the classifier
-   is weakest, and a 6-row/week Express store can otherwise never reach two hard hits.
-3. **Poisson tail** against the **same-week chain share** of that type, times exposure.
-4. **Leave-one-out guard** — a chain-wide event only excuses a store if the chain's rise survives removing
-   that store. A naive `chain z ≥ 3` guard would suppress a genuine single-store incident in a rare type.
-5. **Percentile-within-format ranking** plus a Market/Express quota. A global ranking gave 20 Express stores
-   **0 of 39** slots; per-format ranking distributes them.
-6. **Top 3 per week**, each citing **at least 2** ids (usually 4–5) from that store, that week and that issue
-   type that pass the four evidence checks. Two ids pass judging ~87% of the time; four pass ~99%. A cell that
-   cannot assemble two valid ids is dropped and the slot is backfilled — never emit a flag our own checker rejects.
+No dates, week numbers, store ids or feedback ids are hard-coded. The detector reads only `feedback.csv` and the other allowed pack files next to `--feedback`, and it doesn't import the incident key.
 
-### Why the budget matters
+### Briefs and app
 
-`lead_score = mean((lead+2)/6) × min(1, 3 / avg_flags_per_week)`. Flags in the scored half count against the
-budget **even when rejected**, so the detector emits at most 3 per week, one per (store, type) unless a
-previous flag failed our own evidence check.
+`brief.py` precomputes the regional weeks (top-5 issues, quotes, affected stores, routing, watchlist and trend) into `FULL_CODE/artifacts/briefs.json`. The FastAPI app serves that JSON plus `submission/` and `score.json`; the Next.js app renders the weekly brief. Everything is read-only. Tie-breaking in quotes and affected stores is stable, so rebuilding `briefs.json` won't reshuffle cards between machines.
 
-### Causality statement (required)
+## What's here
 
-Every flag is computed as-of the Monday of its week using **only feedback with `created_at` up to that week's
-Sunday 23:59:59**. `detect.py` slices the stream by that cutoff before it looks at anything; the test
-`T2 causality` reruns the detector on a file physically truncated at that Sunday and requires byte-identical
-flags. Nothing from later weeks is used, and no date, week number, store id or feedback id is hard-coded —
-`tests/disguise_replay.py` re-randomises every id and shifts every date by whole weeks, and requires the same
-flags (same store names, same types) to come out.
-
----
-
-## Validation
-
-`python FULL_CODE/tests/run_tests.py` (add `--full` for the 26-week reproducibility replay):
-
-| Check | What it proves |
+| Path | What it is |
 | --- | --- |
-| T1 | submission schema: 39,769 unique ids, valid vocabularies, exact headers, Monday dates, `;`-separated evidence |
-| T2 | causality: truncated input gives identical flags |
-| T4 | no hard-coded ids or dates in `detect.py` / `classify.py` |
-| T5 | one week runs well inside the 10-minute limit |
-| T6 | determinism: rerun gives the same bytes |
-| T8 | evidence rule (a)–(d) enforced: wrong week, wrong store, duplicate id, relabelled id |
-| T10 | flag budget: ≤3 per week, ≤39 per half (the flood factor is exactly 1.0 at 39) |
-| T13 | the chain-wide 2026-08-10 event produces ≤1 flag |
-| T-cat | rerunning `detect.py` week by week reproduces the submitted flag file |
+| `submission/` | `R5_predictions.csv`, `R5_emerging_flags.csv`, `detector_cmd.txt` |
+| `FULL_CODE/classify.py` | text classifier + policy rules; trains and predicts |
+| `FULL_CODE/detect.py` | causal weekly emerging-issue detector (the CLI the jury re-runs) |
+| `FULL_CODE/pipeline.py` | end-to-end build of the three submission files |
+| `FULL_CODE/evaluate.py` | local scorer for classification, evidence and lead |
+| `FULL_CODE/brief.py` | regional weekly briefs + routing JSON |
+| `FULL_CODE/artifacts/` | committed model (~14 MB), `briefs.json`, injector results |
+| `FULL_CODE/utils/` | shared pack loading, features, store attribution, evidence checks |
+| `FULL_CODE/app/` | FastAPI backend + Next.js dashboard |
+| `FULL_CODE/tests/` | validation suite, disguised replay, model-selection scripts |
+| `FULL_CODE/docs/` | plan, data notes, UI notes and the dashboard screenshot |
 
-`python FULL_CODE/tests/disguise_replay.py` covers the jury's disguised-copy re-run.
+## Data
 
----
+The pack ships six CSVs: `feedback.csv`, `feedback_labels_train.csv`, `emerging_incidents_train.csv`, `issue_taxonomy.csv`, `store_master.csv` and `week_calendar.csv`. Put them in `data/` next to this README; the scripts default there and the API always reads `data/feedback.csv`. `feedback.csv` has 39,769 rows across 60 stores and 26 weeks; the public labels cover weeks 1–13.
 
-## Limitations (read before using this for anything real)
+## Tests
 
-* **18.5% of rows have no store and no locality in the text**, so they can never become flag evidence.
-* A flag needs **two records from the same store, week and issue type**; a sharp, short incident can be missed.
-* **Feedback is unverified.** One angry review is not proof of a systemic problem, and the brief ranks
-  clusters, not individuals.
-* **Synthetic data.** Labels, severity and actionable flags are generated; treat the whole thing as a
-  method demonstration.
-* **De-duplication is partial.** Each issue card reports `N reports (M distinct texts)` using exact matching, so
-  copy-paste and template repeats are visible. Cross-channel restatements of the same event ("worms in atta" in a
-  review, a "keeda" call transcript, a staff note) are *not* clustered — that was the stretch goal and a
-  similarity threshold on this corpus tends to merge unrelated issues.
-* The lead score is only knowable in the range [−2, +4] and depends on the organisers' hidden incident key;
-  the public run exercises exactly one incident.
+`python FULL_CODE/tests/run_tests.py` checks the submission schema, causality (truncated input gives identical flags), no hard-coded ids/dates, evidence fixtures, the 3-per-week budget, runtime, determinism, the chain-wide event, actionable rules and detector replay. By default it replays the last 3 weeks; add `--full` to replay all 26 weeks. `FULL_CODE/tests/disguise_replay.py` re-randomises ids and shifts dates to make sure the detector isn't relying on either, and `FULL_CODE/tests/api_smoke.py` hits the API endpoints.
 
-## Responsible use
+If you change the classifier or detector, run the tests before you rebuild `submission/`.
 
-* **No personnel action.** `staff_shift_note` is read for operational signals only. Nothing here should feed
-  an individual's appraisal, and quotes are shown with role/shift detail suppressed so a small store's
-  "counter 2 cashier" cannot identify one person.
-* **Staff welfare (IT05) is excluded** from ranking and routing — it is reported to HR only, never scored
-  against a store.
-* **Human in the loop.** Every escalation in the brief is a recommendation for a named function to review,
-  with the evidence ids attached so the reviewer can check the source.
-* **Auditability.** `score.json` and `briefs.json` carry the numbers used in the deck; nothing is hand-typed.
+## Limits and responsible use
+
+- About 18.5% of feedback rows name no store and no locality in the text, so they can never become flag evidence.
+- A flag needs at least two records from the same store, week and issue type; short, sharp incidents can slip through.
+- Feedback is unverified and the data is synthetic. The brief ranks clusters, not people.
+- De-duplication is exact-text only. Cross-channel restatements of the same event (a review, a call transcript and a staff note saying the same thing) aren't clustered.
+- The public lead score depends on one incident; hidden-half lead depends on the organisers' incident key and is unknowable locally.
+- `staff_shift_note` is for operational signals only. Don't use this for individual performance reviews. IT05 (staff welfare) is excluded from ranking/routing and goes to HR only. Every escalation in the brief is a recommendation with evidence ids attached so a person can check the source.
+
+More background lives in `FULL_CODE/docs/` (`PLAN.md`, `DATA_FACTS.md`, `UI.md`), and the API endpoints are in `FULL_CODE/app/README.md`.

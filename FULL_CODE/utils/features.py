@@ -1,4 +1,4 @@
-"""Text features and lexicon cues shared by the classifier, detector and briefs.
+"""Text features and risk cues used by the classifier.
 
 Only the feedback *text* is vectorised. Measured on the forward holdout (weeks 1-10 → 11-13),
 adding metadata blocks (channel, rating, length, store flags) **lowered** issue macro-F1 from
@@ -13,35 +13,17 @@ from __future__ import annotations
 
 import re
 
+import numpy as np
 import pandas as pd
 from scipy import sparse
 from sklearn.feature_extraction.text import TfidfVectorizer
 
-# internal jargon the staff channel uses (see "Know your data")
-JARGON = {
-    "frzr": r"\bfrzr\b|freezer|chiller|cold chain",
-    "grn": r"\bgrn\b|goods receipt",
-    "oos": r"\boos\b|out of stock|khaali|khatam",
-    "fefo": r"\bfefo\b|near expir|expiry",
-    "amc": r"\bamc\b|compressor",
-    "fnv": r"f&v|fruit|veg|produce",
-    "ot": r"\bot\b|overtime",
-    "dc": r"\bdc\b|dispatch",
-    "hk": r"\bhk\b|housekeeping",
-    "sm": r"\bsm note\b|\bsm\b",
-}
+CHANNELS = ["in_app", "online_review", "call_centre_ticket", "staff_shift_note"]
 
 # "critical = actual harm or imminent danger" (annotation guideline)
 RISK_CUES = re.compile(
     r"allerg|reaction|hospital|doctor|injur|hurt|bleed|burn|food poison|ill\b|vomit|"
     r"abuse|gaali|harass|assault|hit me|threat|cheat|police"
-)
-# "specific = has what/where/when details" -- used by the briefs to explain routing
-SPECIFIC_CUES = re.compile(
-    r"aisle|counter|shelf|section|department|bill|invoice|order|ticket|"
-    r"today|yesterday|kal|parson|morning|evening|night|\d{1,2}\s*(?:am|pm|baje)|"
-    r"rs\.?\s*\d|\d+\s*(?:min|minutes|hrs|hours|days|din)|"
-    r"saffron (?:hyper|market|express)"
 )
 
 
@@ -73,3 +55,12 @@ def fit_features(texts: pd.Series) -> dict:
 def transform_features(feats: dict, df: pd.DataFrame) -> sparse.csr_matrix:
     text = df["text_norm"]
     return sparse.hstack([feats["word"].transform(text), feats["char"].transform(text)], format="csr")
+
+
+def meta_matrix(df: pd.DataFrame) -> sparse.csr_matrix:
+    """Experiment-only metadata block used by tune_issue*.py (not used in production)."""
+    channel = np.stack([(df["channel"] == c).to_numpy() for c in CHANNELS], axis=1)
+    rating = df["rating"].fillna(0).to_numpy(dtype=float)[:, None] / 5.0
+    length = np.log1p(df["text"].fillna("").str.len().to_numpy(dtype=float))[:, None]
+    store_known = df["store_id"].notna().to_numpy(dtype=float)[:, None]
+    return sparse.csr_matrix(np.hstack([channel, rating, length, store_known]))

@@ -31,42 +31,42 @@ export function WatchList({
         emerging.map((e) => {
           const context = flagContextParts(e);
           return (
-          <div className="watch-item" key={`${e.store_id}-${e.issue_type_id}`}>
-            <div className="watch-top">
-              <h4>{e.issue_type}</h4>
-              <span className="watch-flag-meta">
-                <span className="flag-pill">Flag</span>
-                <span className="conf">{(e.confidence * 100).toFixed(0)}%</span>
-              </span>
-            </div>
-            <p className="watch-where">
-              {e.store_name}
-              {e.store_format ? ` · ${e.store_format}` : ""} · {e.owner_function}
-            </p>
-            {context.length > 0 && (
-              <p className="watch-context">
-                {context.map((part) => (
-                  <span key={part}>{part}</span>
-                ))}
-              </p>
-            )}
-            <div className="meter" aria-hidden="true">
-              <i style={{ width: `${Math.max(4, e.confidence * 100)}%` }} />
-            </div>
-            <details className="flag-ev">
-              <summary>
-                Evidence · {e.evidence_feedback_ids.length} record{e.evidence_feedback_ids.length === 1 ? "" : "s"} ·
-                same store, week &amp; issue
-              </summary>
-              <div className="chips">
-                {e.evidence_feedback_ids.map((id) => (
-                  <button key={id} className="chip" onClick={() => onOpenQuote(id)} title="Open the source record">
-                    {id}
-                  </button>
-                ))}
+            <div className="watch-item" key={`${e.store_id}-${e.issue_type_id}`}>
+              <div className="watch-top">
+                <h4>{e.issue_type}</h4>
+                <span className="watch-flag-meta">
+                  <span className="flag-pill">Flag</span>
+                  <span className="conf">{(e.confidence * 100).toFixed(0)}%</span>
+                </span>
               </div>
-            </details>
-          </div>
+              <p className="watch-where">
+                {e.store_name}
+                {e.store_format ? ` · ${e.store_format}` : ""} · {e.owner_function}
+              </p>
+              {context.length > 0 && (
+                <p className="watch-context">
+                  {context.map((part) => (
+                    <span key={part}>{part}</span>
+                  ))}
+                </p>
+              )}
+              <div className="meter" aria-hidden="true">
+                <i style={{ width: `${Math.max(4, e.confidence * 100)}%` }} />
+              </div>
+              <details className="flag-ev">
+                <summary>
+                  Evidence · {e.evidence_feedback_ids.length} record{e.evidence_feedback_ids.length === 1 ? "" : "s"} ·
+                  same store, week &amp; issue
+                </summary>
+                <div className="chips">
+                  {e.evidence_feedback_ids.map((id) => (
+                    <button key={id} className="chip" onClick={() => onOpenQuote(id)} title="Open the source record">
+                      {id}
+                    </button>
+                  ))}
+                </div>
+              </details>
+            </div>
           );
         })
       )}

@@ -1,6 +1,7 @@
 "use client";
 
 import type { Issue } from "@/lib/types";
+import { historyLabels } from "@/lib/views";
 import { Sparkline } from "./Sparkline";
 import { ActionableBadge } from "./ActionableBadge";
 import { ChevronRight } from "./icons";
@@ -17,7 +18,7 @@ export function IssueRow({
   weekIndex: number;
   onOpenDetail: (issue: Issue) => void;
 }) {
-  const labels = issue.history.map((_, i) => `W${weekIndex - (issue.history.length - 1 - i)}`);
+  const labels = historyLabels(issue.history, weekIndex);
   const delta = issue.count - issue.count_prev_week;
 
   return (

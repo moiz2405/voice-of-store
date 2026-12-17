@@ -65,45 +65,48 @@ export function StoresPage() {
                   </div>
                 </div>
 
-                {store.emerging.map((flag) => (
-                  <div className="store-watch" key={`${flag.issue_type_id}-${flag.store_id}`}>
-                    <div className="store-watch-head">
-                      <span className="watch-pill">Watchlist</span>
-                      <b>{flag.issue_type}</b>
-                      <span className="conf">{(flag.confidence * 100).toFixed(0)}%</span>
-                    </div>
-                    <p className="watch-where">{flag.owner_function}</p>
-                    {flagContextParts(flag).length > 0 && (
-                      <p className="watch-context">
-                        {flagContextParts(flag).map((part) => (
-                          <span key={part}>{part}</span>
-                        ))}
-                      </p>
-                    )}
-                    <div className="meter" aria-hidden="true">
-                      <i style={{ width: `${Math.max(4, flag.confidence * 100)}%` }} />
-                    </div>
-                    <details className="flag-ev">
-                      <summary>
-                        Evidence · {flag.evidence_feedback_ids.length} record
-                        {flag.evidence_feedback_ids.length === 1 ? "" : "s"} · same store, week &amp; issue
-                      </summary>
-                      <div className="chips">
-                        {flag.evidence_feedback_ids.map((id) => (
-                          <button
-                            key={id}
-                            type="button"
-                            className="chip"
-                            onClick={() => d.openQuote(id)}
-                            title="Open the source record"
-                          >
-                            {id}
-                          </button>
-                        ))}
+                {store.emerging.map((flag) => {
+                  const context = flagContextParts(flag);
+                  return (
+                    <div className="store-watch" key={`${flag.issue_type_id}-${flag.store_id}`}>
+                      <div className="store-watch-head">
+                        <span className="watch-pill">Watchlist</span>
+                        <b>{flag.issue_type}</b>
+                        <span className="conf">{(flag.confidence * 100).toFixed(0)}%</span>
                       </div>
-                    </details>
-                  </div>
-                ))}
+                      <p className="watch-where">{flag.owner_function}</p>
+                      {context.length > 0 && (
+                        <p className="watch-context">
+                          {context.map((part) => (
+                            <span key={part}>{part}</span>
+                          ))}
+                        </p>
+                      )}
+                      <div className="meter" aria-hidden="true">
+                        <i style={{ width: `${Math.max(4, flag.confidence * 100)}%` }} />
+                      </div>
+                      <details className="flag-ev">
+                        <summary>
+                          Evidence · {flag.evidence_feedback_ids.length} record
+                          {flag.evidence_feedback_ids.length === 1 ? "" : "s"} · same store, week &amp; issue
+                        </summary>
+                        <div className="chips">
+                          {flag.evidence_feedback_ids.map((id) => (
+                            <button
+                              key={id}
+                              type="button"
+                              className="chip"
+                              onClick={() => d.openQuote(id)}
+                              title="Open the source record"
+                            >
+                              {id}
+                            </button>
+                          ))}
+                        </div>
+                      </details>
+                    </div>
+                  );
+                })}
 
                 {store.issues.length > 0 && (
                   <div className="store-issues">

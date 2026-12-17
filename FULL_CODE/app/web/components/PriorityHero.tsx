@@ -1,6 +1,7 @@
 "use client";
 
 import type { Issue } from "@/lib/types";
+import { formatChannel, historyLabels, shortStoreName } from "@/lib/views";
 import { Sparkline } from "./Sparkline";
 import { ActionableBadge } from "./ActionableBadge";
 import { ArrowUpRight } from "./icons";
@@ -19,7 +20,7 @@ export function PriorityHero({
   onOpenDetail: (issue: Issue) => void;
   onOpenQuote: (id: string) => void;
 }) {
-  const labels = issue.history.map((_, i) => `W${weekIndex - (issue.history.length - 1 - i)}`);
+  const labels = historyLabels(issue.history, weekIndex);
   const delta = issue.count - issue.count_prev_week;
   const first = issue.quotes[0];
 
@@ -54,7 +55,7 @@ export function PriorityHero({
         </div>
         <div className="fact">
           <b>{(issue.share * 100).toFixed(1)}%</b>
-          <span>of {`this region's`} feedback</span>
+          <span>of this region&apos;s feedback</span>
         </div>
         <div className="fact">
           <b>{issue.actionable_count ?? 0}</b>
@@ -90,7 +91,7 @@ export function PriorityHero({
         >
           “{first.text}”
           <cite>
-            {first.channel.replace(/_/g, " ")}
+            {formatChannel(first.channel)}
             {first.store_name ? ` · ${first.store_name}` : ""}
           </cite>
         </button>
@@ -100,7 +101,7 @@ export function PriorityHero({
         <div className="storechips">
           {issue.affected_stores.slice(0, 3).map((s) => (
             <span className="storechip" key={s.store_id}>
-              <b>{s.store_name.replace("Saffron ", "")}</b> · {s.count}
+              <b>{shortStoreName(s.store_name)}</b> · {s.count}
             </span>
           ))}
         </div>

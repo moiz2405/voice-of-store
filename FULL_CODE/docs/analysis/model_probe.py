@@ -1,16 +1,24 @@
-import pandas as pd, numpy as np, sys, time, argparse
+import argparse
+import os
+import sys
+import time
+
+import numpy as np
+import pandas as pd
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import make_union
 from sklearn.model_selection import StratifiedKFold
 from sklearn.metrics import f1_score, classification_report
-sys.stdout.reconfigure(encoding='utf-8')
+
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8")
 ap = argparse.ArgumentParser()
-ap.add_argument('--data', default='data')
+ap.add_argument("--data", default="data")
 D = ap.parse_args().data
-fb = pd.read_csv(D + r'\feedback.csv', parse_dates=['created_at'])
-lb = pd.read_csv(D + r'\feedback_labels_train.csv')
-tx = pd.read_csv(D + r'\issue_taxonomy.csv')
+fb = pd.read_csv(os.path.join(D, "feedback.csv"), parse_dates=["created_at"])
+lb = pd.read_csv(os.path.join(D, "feedback_labels_train.csv"))
+tx = pd.read_csv(os.path.join(D, "issue_taxonomy.csv"))
 
 j = lb.merge(fb, on='feedback_id')
 j['txt'] = j.text.str.lower()

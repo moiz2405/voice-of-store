@@ -282,7 +282,7 @@ function AppShellInner({ children }: { children: ReactNode }) {
 
   if (loading) return <BootScreen />;
 
-  if ((error && !meta) || !meta || !contextValue) {
+  if (!meta || !contextValue) {
     return (
       <div className="boot-error">
         <main className="wrap" style={{ paddingTop: 40 }}>

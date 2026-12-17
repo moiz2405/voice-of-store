@@ -12,7 +12,6 @@ Usage: python analysis/incident_probe.py [--data DIR]
 import argparse
 import sys
 
-import numpy as np
 import pandas as pd
 
 if hasattr(sys.stdout, "reconfigure"):

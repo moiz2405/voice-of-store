@@ -96,11 +96,8 @@ fmt = sm.set_index("store_id").format
 fb["format"] = fb.store_att.map(fmt)
 print(f"store attributed rows: {fb.store_att.notna().sum()} / {len(fb)} ({fb.store_att.notna().mean():.1%})")
 
-soft = prob.sum(0)  # placeholder to keep columns aligned
 data = fb[fb.store_att.notna()].copy()
-data["_row"] = np.arange(len(data))
 Pm = prob.loc[data.index]
-data["n_soft_total"] = np.nan
 long = []
 for c in prob.columns:
     tmp = data[["store_att", "week", "format", "argmax"]].copy()

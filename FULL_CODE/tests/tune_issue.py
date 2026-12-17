@@ -6,7 +6,6 @@ the choice is measured, not asserted. Run: python FULL_CODE/tests/tune_issue.py
 import os
 import sys
 
-import numpy as np
 from scipy import sparse
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
@@ -14,7 +13,7 @@ from sklearn.metrics import f1_score
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 from FULL_CODE.utils.core import attach_weeks, load_pack
-from FULL_CODE.utils.features import fit_features, meta_matrix, transform_features
+from FULL_CODE.utils.features import meta_matrix
 
 
 def word_vec(min_df=2, max_features=200_000):
@@ -36,7 +35,6 @@ y_tr, y_te = lab.issue_type_id[tr], lab.issue_type_id[te]
 
 word_all = word_vec().fit(fb.text_norm)
 char_all = char_vec().fit(fb.text_norm)
-meta_all = meta_matrix(fb)
 meta_lab = meta_matrix(lab)
 
 variants = {

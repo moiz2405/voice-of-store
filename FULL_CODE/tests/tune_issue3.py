@@ -8,7 +8,7 @@ from sklearn.metrics import f1_score
 from scipy import sparse
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-from FULL_CODE.utils.core import SEV_ORDER, attach_weeks, load_pack
+from FULL_CODE.utils.core import attach_weeks, load_pack
 
 pack = load_pack("data/feedback.csv")
 fb = attach_weeks(pack["feedback"], pack["weeks"])
@@ -21,8 +21,6 @@ word = TfidfVectorizer(ngram_range=(1, 2), min_df=2, sublinear_tf=True, lowercas
 char = TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 5), min_df=3, sublinear_tf=True,
                        lowercase=False, max_features=200_000).fit(fb.text_norm)
 X = sparse.hstack([word.transform(lab.text_norm), char.transform(lab.text_norm)], format="csr")
-
-floor = dict(zip(pack["taxonomy"].issue_type_id, pack["taxonomy"].policy_severity_floor))
 
 
 def report(target, Cs, avg, label):

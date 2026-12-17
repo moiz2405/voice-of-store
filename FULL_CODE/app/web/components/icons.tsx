@@ -72,15 +72,6 @@ export function Check({ size = 14 }: P) {
   );
 }
 
-export function Alert({ size = 14 }: P) {
-  return (
-    <svg {...base(size)}>
-      <path d="M8 2.8 14 13H2L8 2.8Z" />
-      <path d="M8 6.5v3M8 11.4v.1" />
-    </svg>
-  );
-}
-
 export function Info({ size = 14 }: P) {
   return (
     <svg {...base(size)}>

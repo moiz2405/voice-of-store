@@ -33,16 +33,14 @@ def build(feedback_path: str, out_dir: str = "submission", verbose: bool = True)
         if verbose:
             print("no model artifact found -> training on the public labels")
         classify.train(pack)
+    model = classify.load()
 
-    # 1. predictions for every row
-    preds = classify.predict(pack)
+    preds = classify.predict(pack, model=model)
     pred_path = os.path.join(out_dir, "R5_predictions.csv")
     preds[PRED_COLUMNS].to_csv(pred_path, index=False)
     if verbose:
         print(f"[{time.time()-t0:6.1f}s] {len(preds)} predictions -> {pred_path}")
 
-    # 2. causal weekly replay -> flags
-    model = classify.load()
     frames = []
     weeks = pack["weeks"].sort_values("week_start")
     for i, wk in enumerate(weeks.itertuples(), 1):
@@ -56,7 +54,6 @@ def build(feedback_path: str, out_dir: str = "submission", verbose: bool = True)
     flag_path = os.path.join(out_dir, "R5_emerging_flags.csv")
     flags_all[FLAG_COLUMNS].to_csv(flag_path, index=False)
 
-    # 3. detector command
     cmd_path = os.path.join(out_dir, "detector_cmd.txt")
     with open(cmd_path, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(DETECTOR_CMD + "\n")

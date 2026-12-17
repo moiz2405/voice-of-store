@@ -1,6 +1,7 @@
 "use client";
 
 import type { FeedbackRow } from "@/lib/types";
+import { formatChannel } from "@/lib/views";
 import { Close } from "./icons";
 
 export function FeedbackModal({ row, onClose }: { row: FeedbackRow | null; onClose: () => void }) {
@@ -13,7 +14,7 @@ export function FeedbackModal({ row, onClose }: { row: FeedbackRow | null; onClo
           <dt>feedback_id</dt>
           <dd className="mono">{row.feedback_id}</dd>
           <dt>Channel</dt>
-          <dd>{row.channel.replace(/_/g, " ")}</dd>
+          <dd>{formatChannel(row.channel)}</dd>
           <dt>Created</dt>
           <dd>{new Date(row.created_at).toLocaleString()}</dd>
           <dt>Store</dt>

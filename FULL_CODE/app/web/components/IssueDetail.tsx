@@ -1,12 +1,10 @@
 "use client";
 
-import type { Issue, Severity } from "@/lib/types";
+import type { Issue } from "@/lib/types";
+import { SEVERITY_LABEL, SEVERITY_ORDER, formatChannel, historyLabels, shortStoreName } from "@/lib/views";
 import { Sparkline } from "./Sparkline";
 import { ActionableBadge } from "./ActionableBadge";
 import { Close } from "./icons";
-
-const ORDER: Severity[] = ["critical", "high", "medium", "low"];
-const LABEL: Record<Severity, string> = { critical: "Critical", high: "High", medium: "Medium", low: "Low" };
 
 export function IssueDetail({
   issue,
@@ -20,8 +18,8 @@ export function IssueDetail({
   onOpenQuote: (id: string) => void;
 }) {
   if (!issue) return null;
-  const labels = issue.history.map((_, i) => `W${weekIndex - (issue.history.length - 1 - i)}`);
-  const mixTotal = ORDER.reduce((s, k) => s + (issue.severity_mix?.[k] ?? 0), 0) || 1;
+  const labels = historyLabels(issue.history, weekIndex);
+  const mixTotal = SEVERITY_ORDER.reduce((s, k) => s + (issue.severity_mix?.[k] ?? 0), 0) || 1;
 
   return (
     <div className="modal-backdrop" onClick={onClose} role="presentation">
@@ -85,17 +83,17 @@ export function IssueDetail({
         <div className="detail-section">
           <h4>Severity of this week&apos;s records</h4>
           <div className="mixbar">
-            {ORDER.map((k) =>
+            {SEVERITY_ORDER.map((k) =>
               issue.severity_mix?.[k] ? (
                 <i key={k} className={k} style={{ width: `${(issue.severity_mix[k] / mixTotal) * 100}%` }} />
               ) : null
             )}
           </div>
           <div className="mixgrid">
-            {ORDER.map((k) => (
+            {SEVERITY_ORDER.map((k) => (
               <div className="row-s" key={k}>
                 <span className={`sw ${k}`} />
-                <span className="name">{LABEL[k]}</span>
+                <span className="name">{SEVERITY_LABEL[k]}</span>
                 <span className="val">{issue.severity_mix?.[k] ?? 0}</span>
                 <span className="pct">{(((issue.severity_mix?.[k] ?? 0) / mixTotal) * 100).toFixed(0)}%</span>
               </div>
@@ -108,7 +106,7 @@ export function IssueDetail({
           <div className="detail-stores">
             {issue.affected_stores.map((s) => (
               <span className="storechip" key={s.store_id}>
-                <b>{s.store_name}</b> · {s.format.replace("Saffron ", "")} · {s.count}
+                <b>{s.store_name}</b> · {shortStoreName(s.format)} · {s.count}
               </span>
             ))}
           </div>
@@ -131,7 +129,7 @@ export function IssueDetail({
                 )}
                 “{q.text}”
                 <cite>
-                  {q.channel.replace(/_/g, " ")}
+                  {formatChannel(q.channel)}
                   {q.store_name ? ` · ${q.store_name}` : ""} · <span className="mono">{q.feedback_id}</span>
                 </cite>
               </button>

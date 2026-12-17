@@ -33,6 +33,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from FULL_CODE.utils.core import (
     NI_TYPES,
+    PRED_COLUMNS,
     ROUTABLE_TYPES,
     SEV_ORDER,
     attribute_stores,
@@ -72,7 +73,12 @@ def resolve(issue, sev_impact, act_prob, df, taxonomy, threshold=ACTIONABLE_THRE
       the issue is IT23-IT29 (order/app/payment/refund/loyalty, no store needed).
     """
     issue = np.asarray(issue)
-    sev = np.array([apply_floor(s, i, taxonomy) for s, i in zip(sev_impact, issue)])
+    sev_impact = np.asarray(sev_impact)
+    floor_map = dict(zip(taxonomy.issue_type_id, taxonomy.policy_severity_floor))
+    floors = np.array([floor_map.get(i, "low") for i in issue], dtype=object)
+    floor_idx = np.array([SEV_ORDER[f] for f in floors])
+    sev_idx = np.array([SEV_ORDER[s] for s in sev_impact])
+    sev = np.where(sev_idx >= floor_idx, sev_impact, floors)
     act = act_prob >= threshold
     real = ~np.isin(issue, NI_TYPES)
     if "store_att" in df.columns:
@@ -81,7 +87,7 @@ def resolve(issue, sev_impact, act_prob, df, taxonomy, threshold=ACTIONABLE_THRE
         store_known = df["store_id"].notna().to_numpy()
     routable = store_known | np.isin(issue, ROUTABLE_TYPES)
     act = (act & real & routable).astype(int)
-    cue = df["text_norm"].str.contains(RISK_CUES).to_numpy()
+    cue = df["text_norm"].str.contains(RISK_CUES, na=False).to_numpy()
     sev = np.where(cue & (sev == "high") & np.isin(issue, CRITICAL_TYPES), "critical", sev)
     return sev, act
 
@@ -199,7 +205,7 @@ def main() -> None:
     if args.out:
         preds = predict(pack)
         os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
-        preds[["feedback_id", "issue_type_id", "severity", "actionable"]].to_csv(args.out, index=False)
+        preds[PRED_COLUMNS].to_csv(args.out, index=False)
         print(f"wrote {len(preds)} predictions -> {args.out}")
 
 

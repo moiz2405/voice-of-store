@@ -50,8 +50,12 @@ def briefs() -> dict[str, Any]:
         )
     mtime = os.path.getmtime(BRIEFS)
     if _briefs_cache["mtime"] != mtime:
-        with open(BRIEFS, encoding="utf-8") as fh:
-            _briefs_cache["data"] = json.load(fh)
+        try:
+            with open(BRIEFS, encoding="utf-8") as fh:
+                data = json.load(fh)
+        except (json.JSONDecodeError, OSError) as exc:
+            raise HTTPException(status_code=503, detail=f"briefs.json could not be read: {exc}") from exc
+        _briefs_cache["data"] = data
         _briefs_cache["mtime"] = mtime
     return _briefs_cache["data"]
 
@@ -61,7 +65,10 @@ def feedback() -> pd.DataFrame:
         raise HTTPException(status_code=503, detail=f"feedback.csv not found at {FEEDBACK}")
     mtime = os.path.getmtime(FEEDBACK)
     if _feedback_cache["mtime"] != mtime:
-        fb = pd.read_csv(FEEDBACK, parse_dates=["created_at"]).set_index("feedback_id", drop=False)
+        try:
+            fb = pd.read_csv(FEEDBACK, parse_dates=["created_at"]).set_index("feedback_id", drop=False)
+        except (OSError, ValueError, KeyError) as exc:
+            raise HTTPException(status_code=503, detail=f"feedback.csv could not be read: {exc}") from exc
         _feedback_cache["data"] = fb
         _feedback_cache["mtime"] = mtime
     return _feedback_cache["data"]
@@ -72,7 +79,10 @@ def predictions() -> pd.DataFrame | None:
         return None
     mtime = os.path.getmtime(PREDICTIONS)
     if _predictions_cache["mtime"] != mtime:
-        preds = pd.read_csv(PREDICTIONS).set_index("feedback_id", drop=False)
+        try:
+            preds = pd.read_csv(PREDICTIONS).set_index("feedback_id", drop=False)
+        except (OSError, ValueError, KeyError) as exc:
+            raise HTTPException(status_code=503, detail=f"R5_predictions.csv could not be read: {exc}") from exc
         _predictions_cache["data"] = preds
         _predictions_cache["mtime"] = mtime
     return _predictions_cache["data"]
@@ -219,8 +229,11 @@ def feedback_row(feedback_id: str) -> dict[str, Any]:
 def summary() -> dict[str, Any]:
     if not os.path.exists(SCORE):
         raise HTTPException(status_code=503, detail="score.json missing. Run: python FULL_CODE/evaluate.py")
-    with open(SCORE, encoding="utf-8") as fh:
-        report = json.load(fh)
+    try:
+        with open(SCORE, encoding="utf-8") as fh:
+            report = json.load(fh)
+    except (json.JSONDecodeError, OSError) as exc:
+        raise HTTPException(status_code=503, detail=f"score.json could not be read: {exc}") from exc
     return {
         "primary_score": report.get("primary_score"),
         "classification": report.get("classification_block"),
