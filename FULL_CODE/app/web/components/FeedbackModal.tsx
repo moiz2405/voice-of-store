@@ -1,6 +1,7 @@
 "use client";
 
 import type { FeedbackRow } from "@/lib/types";
+import { sourceTimestamp } from "@/lib/format";
 import { formatChannel } from "@/lib/views";
 import { Close } from "./icons";
 
@@ -15,8 +16,8 @@ export function FeedbackModal({ row, onClose }: { row: FeedbackRow | null; onClo
           <dd className="mono">{row.feedback_id}</dd>
           <dt>Channel</dt>
           <dd>{formatChannel(row.channel)}</dd>
-          <dt>Created</dt>
-          <dd>{new Date(row.created_at).toLocaleString()}</dd>
+          <dt>Created (source time)</dt>
+          <dd className="mono">{sourceTimestamp(row.created_at)}</dd>
           <dt>Store</dt>
           <dd>{row.store_id ?? "not recorded — may be named in the text"}</dd>
           <dt>Rating</dt>
@@ -42,6 +43,11 @@ export function FeedbackModal({ row, onClose }: { row: FeedbackRow | null; onClo
           )}
         </dl>
         <div className="text">{row.text}</div>
+        {row.text_redacted && (
+          <p className="modal-note">
+            Role, shift and counter details are redacted for staff notes before display.
+          </p>
+        )}
         <div className="modal-actions">
           <button className="btn btn-secondary" onClick={onClose}>
             Close

@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext } from "react";
-import type { Brief, FlagRow, Issue, Meta, Summary, Week } from "@/lib/types";
+import type { Brief, FlagRow, FlagsStatus, Issue, Meta, Summary, Week } from "@/lib/types";
 
 export type DashboardContextValue = {
   meta: Meta;
@@ -13,6 +13,9 @@ export type DashboardContextValue = {
   brief: Brief | null;
   weeksData: Record<string, Brief> | undefined;
   flags: FlagRow[];
+  flagsStatus: FlagsStatus;
+  flagsError: string | null;
+  retryFlags: () => void;
   flagsByWeek: Record<string, number>;
   totalFlags: number;
   setRegion: (region: string) => void;

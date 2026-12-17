@@ -19,6 +19,8 @@ import pandas as pd
 
 IT_TYPES = [f"IT{i:02d}" for i in range(1, 31)]
 NI_TYPES = ["NI01", "NI02", "NI03"]
+# Staff welfare is HR-only: never ranked, routed or watchlisted in the generic brief.
+HR_ONLY_TYPES = ["IT05"]
 # Order / app / payment / refund / loyalty issues never need a store to be routable.
 ROUTABLE_TYPES = [f"IT{i:02d}" for i in range(23, 30)]
 ALL_TYPES = IT_TYPES + NI_TYPES
@@ -74,6 +76,25 @@ def norm_text(s: str) -> str:
     s = _EMOJI.sub(" ", str(s).lower())
     s = s.replace("\u00a0", " ")
     return _WS.sub(" ", s).strip()
+
+
+_SHIFT_AB = re.compile(r"(?i)\bshift\s*[-:#]?\s*(?:[ab12]\s*/\s*[ab12]|[ab]|1|2)\b")
+_SHIFT_WORD = re.compile(r"(?i)\b(?:opening|closing)\b")
+_COUNTER_NO = re.compile(r"(?i)\b(?:counter|ctr)\s*(?:no\.?\s*)?[-:#]?\s*\d+\b")
+_CASHIER = re.compile(r"(?i)\bcashier\b")
+
+
+def redact_shift_details(text: str) -> str:
+    """Mask role/shift/counter detail in staff_shift_note text before display.
+
+    Deliberately conservative: it hides the shift label, counter number and the
+    cashier role, so a small store's note cannot point at one person. Other
+    channels are shown verbatim.
+    """
+    s = _SHIFT_AB.sub("[shift redacted]", str(text))
+    s = _SHIFT_WORD.sub("[shift redacted]", s)
+    s = _COUNTER_NO.sub("[counter redacted]", s)
+    return _CASHIER.sub("[role redacted]", s)
 
 
 def attach_weeks(fb: pd.DataFrame, weeks: pd.DataFrame) -> pd.DataFrame:

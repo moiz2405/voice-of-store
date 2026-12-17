@@ -89,6 +89,9 @@ export type Emerging = {
 
 export type Routing = { owner_function: string; count: number };
 
+export type FlagsStatus = "loading" | "ready" | "error";
+export type FlagsEntry = { status: FlagsStatus; flags: FlagRow[]; error?: string };
+
 export type Brief = {
   region: string;
   week: string;
@@ -105,6 +108,10 @@ export type Brief = {
   routing: Routing[];
   top_issues: Issue[];
   emerging: Emerging[];
+  hr_only?: Record<
+    string,
+    { issue_type: string; owner_function: string; count: number; actionable_count: number }
+  >;
 };
 
 export type FlagRow = {
@@ -135,6 +142,7 @@ export type FeedbackRow = {
   store_id: string | null;
   rating: number | null;
   text: string;
+  text_redacted?: boolean;
   issue_type_id?: string;
   issue_type?: string;
   owner_function?: string;

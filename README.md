@@ -17,9 +17,12 @@ The six CSVs from the pack aren't committed. Put them in `data/` next to this RE
 ln -s official_hackathon_datasets/data data
 ```
 
-You'll need Python 3.10+ with `pandas`, `numpy`, `scipy`, `scikit-learn`, `joblib`, `fastapi`, `uvicorn` and `httpx`. For the dashboard, use Node 20.9 or newer (Next 16 requires it).
+You'll need Python 3.10+; `pip install -r requirements.txt` installs the pinned runtime this pack was verified with (`pandas==3.0.6`, `numpy==2.5.4`, `scipy==1.18.1`, `scikit-learn==1.10.0`, `joblib==1.6.0`, `fastapi==0.168.1`, `uvicorn[standard]==0.57.0`, `httpx==0.29.0`). For the dashboard, use Node 20.9 or newer (Next 16 requires it).
 
 ```bash
+# Install the pinned Python dependencies and build the artefacts.
+pip install -r requirements.txt
+
 # Build the submission files. Reuses the committed model; trains if it's missing.
 python FULL_CODE/pipeline.py --feedback data/feedback.csv --out submission
 
@@ -58,7 +61,7 @@ If the API is missing an artefact it returns `503` with the command to build it.
 
 ![Voice-of-Store dashboard](FULL_CODE/docs/dashboard-south-week16.png)
 
-The dashboard is a weekly operating brief, not a wall of KPIs. The first card is the one issue to fix this week; below it are the rest of the queue, the watchlist, where the work lands and what happens next. Clicking an issue opens its detail dialog (12-week chart, severity split, stores, quotes); clicking a quote or evidence chip opens the source feedback record. `Ctrl/Cmd-P` prints the one-page regional brief. Deep links look like `?region=South&week=2026-07-13`; `←`/`→` step weeks and `Esc` closes dialogs.
+The dashboard is a weekly operating brief, not a wall of KPIs. The first card is the one issue to fix this week; below it are the rest of the queue, the watchlist, where the work lands and what happens next. Clicking an issue opens its detail dialog (12-week chart, severity split, stores, quotes); clicking a quote or evidence chip opens the source feedback record. Source-record timestamps are shown exactly as recorded in the pack (the modal labels them as source time rather than converting to the viewer's local timezone); role, shift and counter details are redacted for `staff_shift_note` records. The topbar `Model 0.91 ⓘ` chip opens the Method & limits dialog with the forward-holdout metrics, precision statement, escalation rule and limits. `Ctrl/Cmd-P` prints the one-page regional brief. Deep links look like `?region=South&week=2026-07-13`; `←`/`→` step weeks and `Esc` closes dialogs.
 
 ## Results
 
@@ -72,6 +75,8 @@ These are the numbers from the current `submission/` and `FULL_CODE/artifacts/r5
 | Injected incidents (`FULL_CODE/artifacts/injector_results.csv`) | all 6 real-issue incidents with ≥3 records caught at onset; 0/4 with 2 records |
 
 Don't quote the 0.998 classification as a model quality number: the public labels are also the training data. The forward holdout is the honest classification estimate. The public lead score exercises a single incident, so treat it as a smoke test rather than a reliable estimate of hidden-half performance.
+
+The public precision statement covers **1,776 actionable claims at 1.00 precision** and **448 actionable high/critical claims at 1.00 precision** (in-sample, on the 3,000 public labels). The escalation rule is: `critical` -> region head + owning function head immediately (same day); `high` -> owning function owner within 48 hours; `medium` -> weekly function review; `low` -> store manager queue; `NI01–NI03` are never routed. `IT05` (staff welfare) is HR-only and is excluded from ranking, routing, watchlist and generic detector flags (reported only in a separate non-ranked `hr_only` count).
 
 ## How it works
 
@@ -100,6 +105,8 @@ No dates, week numbers, store ids or feedback ids are hard-coded. The detector r
 
 `brief.py` precomputes the regional weeks (top-5 issues, quotes, affected stores, routing, watchlist and trend) into `FULL_CODE/artifacts/briefs.json`. The FastAPI app serves that JSON plus `submission/` and `score.json`; the Next.js app renders the weekly brief. Everything is read-only. Tie-breaking in quotes and affected stores is stable, so rebuilding `briefs.json` won't reshuffle cards between machines.
 
+`staff_shift_note` quotes are redacted before they enter `briefs.json` or `/api/feedback/{id}`: the shift label, `opening`/`closing`, counter number and `cashier` role are replaced with explicit placeholders. No dates, weeks, store ids or feedback ids are hard-coded. Each brief carries the escalation rule above and the owner routing totals (excluding `NI*` and `IT05`), while `IT05` is kept in a separate non-ranked `hr_only` block for HR follow-up.
+
 ## What's here
 
 | Path | What it is |
@@ -122,7 +129,7 @@ The pack ships six CSVs: `feedback.csv`, `feedback_labels_train.csv`, `emerging_
 
 ## Tests
 
-`python FULL_CODE/tests/run_tests.py` checks the submission schema, causality (truncated input gives identical flags), no hard-coded ids/dates, evidence fixtures, the 3-per-week budget, runtime, determinism, the chain-wide event, actionable rules and detector replay. By default it replays the last 3 weeks; add `--full` to replay all 26 weeks. `FULL_CODE/tests/disguise_replay.py` re-randomises ids and shifts dates to make sure the detector isn't relying on either, and `FULL_CODE/tests/api_smoke.py` hits the API endpoints.
+`python FULL_CODE/tests/run_tests.py` checks the submission schema, causality (truncated input gives identical flags), no hard-coded ids/dates, evidence fixtures, the 3-per-week budget, repeated runtime (two timed 2026-09-21 runs, each under 600 s, with timings printed), determinism, the chain-wide event, actionable rules, the HR-only IT05 and staff-note redaction policy, malformed-prediction schema handling, and detector replay. By default it replays the last 3 weeks; add `--full` to replay all 26 weeks. `FULL_CODE/tests/disguise_replay.py` re-randomises ids and shifts dates to make sure the detector isn't relying on either, and `FULL_CODE/tests/api_smoke.py` hits the API endpoints, validates unknown `/api/flags` parameters and `/api/health` failure behaviour, and checks API redaction.
 
 If you change the classifier or detector, run the tests before you rebuild `submission/`.
 
@@ -133,6 +140,6 @@ If you change the classifier or detector, run the tests before you rebuild `subm
 - Feedback is unverified and the data is synthetic. The brief ranks clusters, not people.
 - De-duplication is exact-text only. Cross-channel restatements of the same event (a review, a call transcript and a staff note saying the same thing) aren't clustered.
 - The public lead score depends on one incident; hidden-half lead depends on the organisers' incident key and is unknowable locally.
-- `staff_shift_note` is for operational signals only. Don't use this for individual performance reviews. IT05 (staff welfare) is excluded from ranking/routing and goes to HR only. Every escalation in the brief is a recommendation with evidence ids attached so a person can check the source.
+- `staff_shift_note` is for operational signals only. Don't use this for individual performance reviews. IT05 (staff welfare) is excluded from top-issue ranking, owner routing, the watchlist and generic detector flags; only a separate non-ranked `hr_only` count remains for HR follow-up. Staff-note quotes and source records have role, shift, counter and cashier details redacted before display. Every escalation in the brief is a recommendation with evidence ids attached so a person can check the source.
 
 More background lives in `FULL_CODE/docs/` (`PLAN.md`, `DATA_FACTS.md`, `UI.md`), and the API endpoints are in `FULL_CODE/app/README.md`.

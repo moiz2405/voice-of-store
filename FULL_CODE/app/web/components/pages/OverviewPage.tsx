@@ -214,6 +214,9 @@ export function OverviewPage() {
           onChange={d.setWeek}
           flagsByWeek={d.flagsByWeek}
           totalFlags={d.totalFlags}
+          flagsStatus={d.flagsStatus}
+          flagsError={d.flagsError}
+          onRetryFlags={d.retryFlags}
         />
       </div>
 

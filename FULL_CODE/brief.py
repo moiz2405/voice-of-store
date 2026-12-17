@@ -22,11 +22,13 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from FULL_CODE import classify
 from FULL_CODE.utils.core import (
     FLAG_COLUMNS,
+    HR_ONLY_TYPES,
     PRED_COLUMNS,
     SEVERITIES,
     attribute_stores,
     attach_weeks,
     load_pack,
+    redact_shift_details,
 )
 
 TOP_ISSUES = 5
@@ -57,7 +59,8 @@ def _quotes(df: pd.DataFrame, store_meta: pd.DataFrame, k: int = QUOTES) -> list
         if key in seen:
             continue
         seen.add(key)
-        text = " ".join(str(row.text).split())
+        raw = " ".join(str(row.text).split())
+        text = redact_shift_details(raw) if row.channel == "staff_shift_note" else raw
         picked.append(
             {
                 "feedback_id": row.feedback_id,
@@ -77,6 +80,9 @@ def _quotes(df: pd.DataFrame, store_meta: pd.DataFrame, k: int = QUOTES) -> list
 
 def _flag_rows(flags: pd.DataFrame, metrics: dict[tuple[str, str, str], dict]) -> list[dict]:
     """Flag CSV rows as JSON with store/region and causal context metrics attached."""
+    if not len(flags):
+        return []
+    flags = flags[~flags["issue_type_id"].isin(HR_ONLY_TYPES)]
     if not len(flags):
         return []
     rows = flags.assign(
@@ -157,7 +163,7 @@ def build(feedback_path: str, out_path: str, predictions_path: str | None = None
             )
             rows = []
             for itype, n in cnt.items():
-                if itype.startswith("NI"):
+                if itype.startswith("NI") or itype in HR_ONLY_TYPES:
                     continue
                 n_prev = int(cnt_prev.get(itype, 0))
                 share = n / vol
@@ -204,7 +210,11 @@ def build(feedback_path: str, out_path: str, predictions_path: str | None = None
             top = rows[:TOP_ISSUES]
 
             routing: dict[str, int] = {}
-            actionable_cur = cur[(cur["actionable"] == 1) & (~cur["issue_type_id"].str.startswith("NI"))]
+            actionable_cur = cur[
+                (cur["actionable"] == 1)
+                & (~cur["issue_type_id"].str.startswith("NI"))
+                & (~cur["issue_type_id"].isin(HR_ONLY_TYPES))
+            ]
             for itype, n in actionable_cur.groupby("issue_type_id").size().items():
                 owner = owner_of.get(itype, "Unassigned")
                 routing[owner] = routing.get(owner, 0) + int(n)
@@ -221,6 +231,8 @@ def build(feedback_path: str, out_path: str, predictions_path: str | None = None
                 wk_flags = wk_flags[wk_flags["region"] == region]
             emerging = []
             for r in (wk_flags.itertuples() if len(wk_flags) else []):
+                if r.issue_type_id in HR_ONLY_TYPES:
+                    continue
                 ids = str(r.evidence_feedback_ids).split(";")
                 store_cur = cur[cur["store_att"] == r.store_id]
                 store_week_volume = int(len(store_cur))
@@ -263,6 +275,16 @@ def build(feedback_path: str, out_path: str, predictions_path: str | None = None
                         **metrics,
                     }
                 )
+            hr_only = {}
+            for t in HR_ONLY_TYPES:
+                hr_cell = cur[cur["issue_type_id"] == t]
+                hr_only[t] = {
+                    "issue_type": taxonomy.issue_type.get(t, t),
+                    "owner_function": taxonomy.owner_function.get(t, ""),
+                    "count": int(len(hr_cell)),
+                    "actionable_count": int((hr_cell["actionable"] == 1).sum()),
+                }
+
             briefs[region][wk_str] = {
                 "week_index": int(wk.week_index),
                 "week_start": wk_str,
@@ -277,6 +299,7 @@ def build(feedback_path: str, out_path: str, predictions_path: str | None = None
                 "routing": routing_rows,
                 "top_issues": top,
                 "emerging": emerging,
+                "hr_only": hr_only,
             }
 
     precision = None
@@ -287,6 +310,7 @@ def build(feedback_path: str, out_path: str, predictions_path: str | None = None
         except (json.JSONDecodeError, OSError):
             precision = None
 
+    public_flags = flags[~flags["issue_type_id"].isin(HR_ONLY_TYPES)] if len(flags) else flags
     payload = {
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "counts": {
@@ -294,7 +318,7 @@ def build(feedback_path: str, out_path: str, predictions_path: str | None = None
             "feedback_total": int(len(pack["feedback"])),
             "stores": int(len(pack["stores"])),
             "weeks": int(len(weeks)),
-            "flags": int(len(flags)),
+            "flags": int(len(public_flags)),
         },
         "weeks": [
             {
@@ -317,7 +341,7 @@ def build(feedback_path: str, out_path: str, predictions_path: str | None = None
         "escalation_rule": ESCALATION_RULE,
         "limitations": LIMITATIONS,
         "precision_statement": precision,
-        "flags": _flag_rows(flags, flag_metrics),
+        "flags": _flag_rows(public_flags, flag_metrics),
         "briefs": briefs,
         "sources": {"feedback": feedback_path, "predictions": predictions_path, "flags": flags_path},
     }

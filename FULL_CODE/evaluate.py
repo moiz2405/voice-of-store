@@ -43,28 +43,28 @@ FLOOD_CAP = 3.0
 
 def validate(preds: pd.DataFrame, flags: pd.DataFrame, fb: pd.DataFrame) -> list[str]:
     problems = []
+    preds_ok = set(PRED_COLUMNS).issubset(preds.columns)
     if list(preds.columns[:4]) != PRED_COLUMNS:
         problems.append(f"predictions header is {list(preds.columns)}, expected {PRED_COLUMNS}")
-    if not set(PRED_COLUMNS).issubset(preds.columns):
-        return problems
-    if preds["feedback_id"].duplicated().any():
-        problems.append(f"{int(preds['feedback_id'].duplicated().sum())} duplicate feedback_id")
-    missing = set(fb["feedback_id"]) - set(preds["feedback_id"])
-    if missing:
-        problems.append(f"{len(missing)} feedback rows have no prediction")
-    bad_type = set(preds["issue_type_id"]) - set(ALL_TYPES)
-    if bad_type:
-        problems.append(f"invalid issue_type_id: {sorted(bad_type)[:5]}")
-    bad_sev = set(preds["severity"]) - set(SEVERITIES)
-    if bad_sev:
-        problems.append(f"invalid severity: {sorted(bad_sev)}")
-    if not set(preds["actionable"].unique()).issubset({0, 1}):
-        problems.append("actionable must be 0/1")
+    if preds_ok:
+        if preds["feedback_id"].duplicated().any():
+            problems.append(f"{int(preds['feedback_id'].duplicated().sum())} duplicate feedback_id")
+        missing = set(fb["feedback_id"]) - set(preds["feedback_id"])
+        if missing:
+            problems.append(f"{len(missing)} feedback rows have no prediction")
+        bad_type = set(preds["issue_type_id"]) - set(ALL_TYPES)
+        if bad_type:
+            problems.append(f"invalid issue_type_id: {sorted(bad_type)[:5]}")
+        bad_sev = set(preds["severity"]) - set(SEVERITIES)
+        if bad_sev:
+            problems.append(f"invalid severity: {sorted(bad_sev)}")
+        if not set(preds["actionable"].unique()).issubset({0, 1}):
+            problems.append("actionable must be 0/1")
+
     if list(flags.columns) != FLAG_COLUMNS:
         problems.append(f"flags header is {list(flags.columns)}, expected {FLAG_COLUMNS}")
-    if len(flags) and not set(FLAG_COLUMNS).issubset(flags.columns):
-        return problems
-    if len(flags):
+    flags_ok = set(FLAG_COLUMNS).issubset(flags.columns)
+    if len(flags) and flags_ok:
         dup = flags.duplicated(subset=["as_of_week_start", "store_id", "issue_type_id"]).sum()
         if dup:
             problems.append(f"{dup} duplicate (week, store, type) flags")
@@ -181,17 +181,25 @@ def main() -> None:
     feedback_path = args.feedback or os.path.join(os.path.dirname(os.path.abspath(args.truth)), "feedback.csv")
     pack = load_pack(feedback_path)
     preds = pd.read_csv(args.submission)
-    flags = pd.read_csv(flags_path, dtype={"as_of_week_start": str, "store_id": str})
-    if len(flags) and set(FLAG_COLUMNS).issubset(flags.columns):
-        flags = flags[FLAG_COLUMNS]
-    elif not len(flags):
-        flags = pd.DataFrame(columns=FLAG_COLUMNS)
+    flags_raw = pd.read_csv(flags_path, dtype={"as_of_week_start": str, "store_id": str})
     truth = pd.read_csv(args.truth)
 
-    problems = validate(preds, flags, pack["feedback"])
+    problems = validate(preds, flags_raw, pack["feedback"])
     report: dict = {"schema_problems": problems}
+    preds_ok = set(PRED_COLUMNS).issubset(preds.columns)
+    flags_ok = len(flags_raw) == 0 or set(FLAG_COLUMNS).issubset(flags_raw.columns)
+    flags = (
+        flags_raw[FLAG_COLUMNS].copy()
+        if len(flags_raw) and set(FLAG_COLUMNS).issubset(flags_raw.columns)
+        else pd.DataFrame(columns=FLAG_COLUMNS)
+    )
 
-    report["classification_block"] = classification_block(preds, truth)
+    if preds_ok:
+        report["classification_block"] = classification_block(preds, truth)
+    else:
+        missing_cols = [c for c in PRED_COLUMNS if c not in preds.columns]
+        report["classification_block"] = {"error": f"predictions missing required columns: {missing_cols}"}
+
     # The public labels are also the training data, so the block above is not a held-out
     # estimate. Surface the honest number from the artifact's temporal holdout.
     try:
@@ -211,21 +219,33 @@ def main() -> None:
         pack["feedback"].loc[pack["feedback"]["feedback_id"].isin(labelled_ids), "created_at"]
         .dt.to_period("W-SUN").dt.start_time
     )
-    ev, details = evidence_block(flags, pack["feedback"], pd.Series(
-        preds["issue_type_id"].to_numpy(), index=preds["feedback_id"].to_numpy()), pack["stores"], weeks_of_truth)
-    report["evidence"] = ev
-    report["flag_details"] = details
+    if preds_ok and flags_ok:
+        ev, details = evidence_block(flags, pack["feedback"], pd.Series(
+            preds["issue_type_id"].to_numpy(), index=preds["feedback_id"].to_numpy()), pack["stores"], weeks_of_truth)
+        report["evidence"] = ev
+        report["flag_details"] = details
 
-    inc_path = args.incidents or os.path.join(pack["dir"], "emerging_incidents_train.csv")
-    if os.path.exists(inc_path):
-        incidents = pd.read_csv(inc_path)
-        report["lead_block"] = lead_block(details, incidents, weeks_of_truth)
+        inc_path = args.incidents or os.path.join(pack["dir"], "emerging_incidents_train.csv")
+        if os.path.exists(inc_path):
+            incidents = pd.read_csv(inc_path)
+            report["lead_block"] = lead_block(details, incidents, weeks_of_truth)
+        else:
+            report["lead_block"] = {"note": "no incident key available; lead score cannot be computed"}
     else:
-        report["lead_block"] = {"note": "no incident key available; lead score cannot be computed"}
+        reason = []
+        if not preds_ok:
+            reason.append("predictions missing required columns")
+        if not flags_ok:
+            reason.append("flags missing required columns")
+        report["evidence"] = {"error": "; ".join(reason)}
+        report["flag_details"] = []
+        report["lead_block"] = {"error": "; ".join(reason)}
 
-    cls = report["classification_block"]["classification"]
-    lead = report["lead_block"].get("lead_score", 0.0)
-    report["primary_score"] = 0.6 * cls + 0.4 * lead
+    cls = report["classification_block"].get("classification")
+    lead = report["lead_block"].get("lead_score")
+    report["primary_score"] = (
+        float(0.6 * cls + 0.4 * (lead if lead is not None else 0.0)) if cls is not None else None
+    )
     report["notes"] = [
         "evidence check (d) uses our own predictions, as the brief specifies for self-scoring",
         "lead uses the incident key shipped with the pack; hidden-half lead is unknowable locally",
@@ -234,12 +254,18 @@ def main() -> None:
     with open(args.out, "w", encoding="utf-8") as fh:
         json.dump(report, fh, indent=2, default=str)
 
-    print(f"classification      {cls:.4f}")
-    print(f"lead_score          {lead:.4f}")
-    print(f"PRIMARY SCORE       {report['primary_score']:.4f}")
+    if cls is not None:
+        print(f"classification      {cls:.4f}")
+        print(f"lead_score          {(lead if lead is not None else 0.0):.4f}")
+        print(f"PRIMARY SCORE       {report['primary_score']:.4f}")
+    else:
+        print("classification      n/a (schema problems)")
+        print("PRIMARY SCORE       n/a")
     for p in problems:
         print("  SCHEMA:", p)
     print(f"report -> {args.out}")
+    if problems:
+        sys.exit(1)
 
 
 if __name__ == "__main__":

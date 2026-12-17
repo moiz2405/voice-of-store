@@ -16,7 +16,7 @@ flag stream, **(3)** five weekly regional briefs with routing, and **(4)** a pre
 exact `submission/` + `FULL_CODE/` shape, with a detector the jury can re-run live on a disguised copy.
 
 **Effort split, stated honestly.** Classification is worth 0.6 and is close to solved: a plain TF-IDF + linear
-model gets **0.900 composite on a forward holdout** ✅ (vs the reference baseline's 0.58). Detection is worth 0.4,
+model gets **0.908 composite on a forward holdout** ✅ (vs the reference baseline's 0.58). Detection is worth 0.4,
 is worth exactly **0.133 primary per incident** (0.4 × ⅓), and is a statistical ranking problem with a hard
 budget: **245–282 evidence-eligible (store, week, issue) cells per week** ✅ and **3 flags per week** ✅.
 Three of those 39 slots may ever pay off. Everything else in this document is either that ranking problem or
@@ -133,11 +133,11 @@ band **0.86–0.89** and gate on a holdout, not on random CV.)
 | **Plan of record — built** | **0.90** | 0.50 (EX-1 at +1, measured) | **0.74** |
 | Stretch | 0.90 | 0.67 (+2 on all three) | **0.81** |
 
-**Measured, not projected:** forward-holdout classification **0.8996**; the public incident is caught at
+**Measured, not projected:** forward-holdout classification **0.9077**; the public incident is caught at
 **2026-05-11** (naive 2026-05-18) → lead +1 → incident score 0.50; 78 flags, every one passing the evidence
 rule, 39 per half, flood factor 1.0. Public-run primary on the training labels reads 0.799, but that
 classification block is **in-sample** (the labels are also the training data) — the honest estimate is
-`0.6×0.8996 + 0.4×0.50 = 0.740`, vs the reference 0.48.
+`0.6×0.9077 + 0.4×0.50 = 0.745`, vs the reference 0.48.
 
 **Why +1 is the realistic target, not +4:** the naive detector is *chain-wide* — a single-store incident on a
 common type barely moves it, so +3/+4 can be free; but on rare types the 2-evidence rule binds first (§5.2, EX-1).

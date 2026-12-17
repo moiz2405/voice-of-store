@@ -33,6 +33,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from FULL_CODE import classify
 from FULL_CODE.utils.core import (
     FLAG_COLUMNS,
+    HR_ONLY_TYPES,
     attach_weeks,
     attribute_stores,
     evidence_status,
@@ -53,30 +54,42 @@ COOLDOWN_WEEKS = 2  # do not re-flag a cell that was flagged in the previous N w
 
 def _cell_table(fb: pd.DataFrame, proba: pd.DataFrame, it_cols: list[str]) -> pd.DataFrame:
     """One row per (store, week, issue type) with soft and hard counts."""
-    base = fb[["store_att", "week_start", "issue_type_id"]].copy()
-    base = base[base["store_att"].notna()]
-    if base.empty:
-        return pd.DataFrame(columns=["store_att", "week_start", "type", "n_soft", "n_hard"])
+    cols = ["store_att", "week_start", "type", "n_soft", "n_hard"]
+    base = fb[["store_att", "week_start", "issue_type_id"]]
+    mask = base["store_att"].notna().to_numpy()
+    if not mask.any():
+        return pd.DataFrame(columns=cols)
 
-    p = proba.loc[base.index, it_cols]
-    frames = []
-    for t in it_cols:
-        tmp = base[["store_att", "week_start"]].copy()
-        tmp["type"] = t
-        tmp["p_t"] = p[t].to_numpy()
-        frames.append(tmp)
-    long = pd.concat(frames, ignore_index=True)
-    soft = long.groupby(["store_att", "week_start", "type"], as_index=False)["p_t"].sum()
-    soft = soft.rename(columns={"p_t": "n_soft"})
-    hard = (
-        base[base["issue_type_id"].isin(it_cols)]
-        .groupby(["store_att", "week_start", "issue_type_id"], as_index=False)
-        .size()
-        .rename(columns={"issue_type_id": "type", "size": "n_hard"})
+    sub = base.loc[mask]
+    n_t = len(it_cols)
+    if n_t == 0:
+        return pd.DataFrame(columns=cols)
+    p = proba.loc[sub.index, it_cols].to_numpy(dtype=np.float64)
+    grouped = sub.groupby(["store_att", "week_start"], sort=True)
+    codes = grouped.ngroup().to_numpy()
+    keys = grouped.size().index
+    n_g = len(keys)
+
+    # soft counts sum each row's probability per type; hard counts are argmax hits
+    soft = np.zeros((n_g, n_t), dtype=np.float64)
+    np.add.at(soft, codes, p)
+    hard = np.zeros((n_g, n_t), dtype=np.float64)
+    type_codes = sub["issue_type_id"].map({t: i for i, t in enumerate(it_cols)}).fillna(-1).astype(np.int64).to_numpy()
+    hit = type_codes >= 0
+    if hit.any():
+        np.add.at(hard, (codes[hit], type_codes[hit]), 1.0)
+
+    store_vals = keys.get_level_values(0).to_numpy()
+    week_vals = keys.get_level_values(1).to_numpy()
+    return pd.DataFrame(
+        {
+            "store_att": np.repeat(store_vals, n_t),
+            "week_start": np.repeat(week_vals, n_t),
+            "type": np.tile(np.asarray(it_cols, dtype=object), n_g),
+            "n_soft": soft.ravel(),
+            "n_hard": hard.ravel(),
+        }
     )
-    out = soft.merge(hard, on=["store_att", "week_start", "type"], how="left")
-    out["n_hard"] = out["n_hard"].fillna(0.0)
-    return out
 
 
 def _exposure(fb: pd.DataFrame, week_vol: pd.DataFrame, target_week, formats: dict) -> pd.Series:
@@ -195,7 +208,7 @@ def detect_week(pack: dict, as_of, model: dict | None = None) -> pd.DataFrame:
         issue_type_id=preds["issue_type_id"].to_numpy(),
         confidence=preds["confidence"].to_numpy(),
     )
-    it_cols = [c for c in proba.columns if c.startswith("IT")]
+    it_cols = [c for c in proba.columns if c.startswith("IT") and c not in HR_ONLY_TYPES]
 
     week_vol = fb.groupby(["store_att", "week_start"], dropna=True).size().rename("n").reset_index()
     formats = dict(zip(pack["stores"].store_id, pack["stores"]["format"]))

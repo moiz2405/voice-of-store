@@ -3,7 +3,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { api, API_BASE } from "@/lib/api";
-import type { Brief, FeedbackRow, FlagRow, Issue, Meta, Summary } from "@/lib/types";
+import type { Brief, FeedbackRow, FlagsEntry, FlagsStatus, Issue, Meta, Summary } from "@/lib/types";
 import { DashboardContext } from "./DashboardContext";
 import { Sidebar } from "./Sidebar";
 import { Topbar } from "./Topbar";
@@ -58,7 +58,10 @@ function AppShellInner({ children }: { children: ReactNode }) {
   const [region, setRegionState] = useState("");
   const [week, setWeekState] = useState("");
   const [regionBriefs, setRegionBriefs] = useState<Record<string, Record<string, Brief>>>({});
-  const [flagsByRegion, setFlagsByRegion] = useState<Record<string, FlagRow[]>>({});
+  const [flagsByRegion, setFlagsByRegion] = useState<Record<string, FlagsEntry>>({});
+  const flagsByRegionRef = useRef<Record<string, FlagsEntry>>({});
+  const flagsReq = useRef<Record<string, number>>({});
+  const [flagsTick, setFlagsTick] = useState(0);
   const [briefsTick, setBriefsTick] = useState(0);
   const [row, setRow] = useState<FeedbackRow | null>(null);
   const [detail, setDetail] = useState<Issue | null>(null);
@@ -136,21 +139,46 @@ function AppShellInner({ children }: { children: ReactNode }) {
     };
   }, [region, regionBriefs, briefsTick]);
 
+  const setFlagsEntry = useCallback((r: string, entry: FlagsEntry) => {
+    flagsByRegionRef.current = { ...flagsByRegionRef.current, [r]: entry };
+    setFlagsByRegion(flagsByRegionRef.current);
+  }, []);
+
   useEffect(() => {
-    if (!region || flagsByRegion[region]) return;
-    let alive = true;
+    if (!region) return;
+    // ready entries are cached; loading/error entries are retried on demand
+    if (flagsByRegionRef.current[region]?.status === "ready") return;
+    const req = (flagsReq.current[region] ?? 0) + 1;
+    flagsReq.current[region] = req;
+    const isCurrent = () => flagsReq.current[region] === req;
+    setFlagsEntry(region, { status: "loading", flags: [] });
     api
       .flags(region)
       .then((r) => {
-        if (alive) setFlagsByRegion((prev) => ({ ...prev, [region]: r.flags }));
+        if (isCurrent()) setFlagsEntry(region, { status: "ready", flags: r.flags });
       })
-      .catch(() => {
-        if (alive) setFlagsByRegion((prev) => ({ ...prev, [region]: [] }));
+      .catch((e) => {
+        if (!isCurrent()) return;
+        setFlagsEntry(region, {
+          status: "error",
+          flags: [],
+          error: (e as Error).message || "Could not load watchlist flags",
+        });
       });
     return () => {
-      alive = false;
+      // invalidate an in-flight request when the region changes or the shell unmounts
+      if (isCurrent()) flagsReq.current[region] = req + 1;
     };
-  }, [region, flagsByRegion]);
+  }, [region, flagsTick, setFlagsEntry]);
+
+  const retryFlags = useCallback(() => {
+    if (!region) return;
+    const next = { ...flagsByRegionRef.current };
+    delete next[region];
+    flagsByRegionRef.current = next;
+    setFlagsByRegion(next);
+    setFlagsTick((t) => t + 1);
+  }, [region]);
 
   const regionRef = useRef(region);
   regionRef.current = region;
@@ -196,7 +224,11 @@ function AppShellInner({ children }: { children: ReactNode }) {
 
   const weeksData = region ? regionBriefs[region] : undefined;
   const currentBrief = weeksData?.[week] ?? null;
-  const flags = region ? (flagsByRegion[region] ?? []) : [];
+  const flagsEntry = region ? flagsByRegion[region] : undefined;
+  const flags = flagsEntry?.flags ?? [];
+  const flagsStatus: FlagsStatus = flagsEntry?.status ?? "loading";
+  const flagsError =
+    flagsStatus === "error" ? (flagsEntry?.error ?? "Could not load watchlist flags") : null;
 
   const flagsByWeek = useMemo(() => {
     const map: Record<string, number> = {};
@@ -235,11 +267,14 @@ function AppShellInner({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [stepWeek, detail, row]);
 
+  const quoteReq = useRef(0);
   const openQuote = useCallback(async (id: string) => {
+    const req = ++quoteReq.current;
     try {
-      setRow(await api.feedbackRow(id));
+      const next = await api.feedbackRow(id);
+      if (quoteReq.current === req) setRow(next);
     } catch {
-      setRow(null);
+      if (quoteReq.current === req) setRow(null);
     }
   }, []);
 
@@ -255,6 +290,9 @@ function AppShellInner({ children }: { children: ReactNode }) {
       brief: currentBrief,
       weeksData,
       flags,
+      flagsStatus,
+      flagsError,
+      retryFlags,
       flagsByWeek,
       totalFlags: flags.length,
       setRegion,
@@ -273,6 +311,9 @@ function AppShellInner({ children }: { children: ReactNode }) {
     currentBrief,
     weeksData,
     flags,
+    flagsStatus,
+    flagsError,
+    retryFlags,
     flagsByWeek,
     setRegion,
     setWeek,

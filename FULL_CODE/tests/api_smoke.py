@@ -13,6 +13,8 @@ sys.path.insert(0, ROOT)
 from fastapi.testclient import TestClient
 
 from FULL_CODE.app.api.main import app
+from FULL_CODE.utils.core import HR_ONLY_TYPES, redact_shift_details
+import FULL_CODE.app.api.main as api_main
 
 client = TestClient(app)
 ok = True
@@ -24,6 +26,17 @@ def get(path):
     body = r.json() if r.headers.get("content-type", "").startswith("application/json") else r.text
     print(f"{r.status_code} {path}")
     if r.status_code != 200:
+        ok = False
+        print("   ", str(body)[:300])
+    return body
+
+
+def expect_status(path, want):
+    global ok
+    r = client.get(path)
+    body = r.json()
+    print(f"{r.status_code} {path} (expected {want})")
+    if r.status_code != want:
         ok = False
         print("   ", str(body)[:300])
     return body
@@ -53,6 +66,46 @@ if regions:
                 print(f"    404 for evidence id {fid}")
 
 get("/api/flags")
+flags_body = get("/api/flags")
+if any(f.get("issue_type_id") in HR_ONLY_TYPES for f in flags_body.get("flags", [])):
+    ok = False
+    print("    HR-only IT05 leaked into /api/flags")
+if regions:
+    expect_status(f"/api/flags?region={regions[0]}", 200)
+    expect_status(f"/api/flags?week={meta['weeks'][0]['week_start']}", 200)
+    expect_status("/api/flags?region=__not_a_region__", 404)
+    expect_status("/api/flags?week=1999-01-04", 404)
+
+# Health must fail closed when an artefact is missing.
+saved_briefs = api_main.BRIEFS
+try:
+    api_main.BRIEFS = os.path.join(ROOT, "__missing_briefs_for_health_test__.json")
+    health_missing = expect_status("/api/health", 503)
+    if health_missing.get("ok") is not False or "briefs" not in health_missing.get("missing", []):
+        ok = False
+        print("    /api/health did not report the missing briefs artefact")
+finally:
+    api_main.BRIEFS = saved_briefs
+
+# Staff notes must be redacted through the API as well as in brief quotes.
+fb = api_main.feedback()
+staff = fb[fb["channel"] == "staff_shift_note"]
+redacted_id = None
+redacted_expected = None
+for fid, row in staff.head(2000).iterrows():
+    masked = redact_shift_details(row["text"])
+    if masked != row["text"]:
+        redacted_id = fid
+        redacted_expected = masked
+        break
+if redacted_id is not None:
+    row_body = get(f"/api/feedback/{redacted_id}")
+    if not row_body.get("text_redacted") or row_body.get("text") != redacted_expected:
+        ok = False
+        print("    /api/feedback did not redact the staff note")
+elif len(staff):
+    ok = False
+    print("    no redactable staff note found in the first 2000 rows")
 get("/api/summary")
 
 print(f"\nAPI smoke: {'PASS' if ok else 'FAIL'}")

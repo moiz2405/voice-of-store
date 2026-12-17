@@ -21,6 +21,11 @@ export function dayMonth(iso: string): string {
   return `${p.day} ${MONTHS[p.month]}`;
 }
 
+/** Timestamp exactly as recorded in the pack (no viewer-timezone conversion). */
+export function sourceTimestamp(iso: string): string {
+  return iso.replace("T", " ");
+}
+
 export type FlagContext = {
   issue_count?: number;
   store_week_volume?: number;

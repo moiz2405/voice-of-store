@@ -9,14 +9,19 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 from typing import Any
 
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 REPO = os.path.dirname(ROOT)
+if REPO not in sys.path:
+    sys.path.insert(0, REPO)
+from FULL_CODE.utils.core import HR_ONLY_TYPES, redact_shift_details
 BRIEFS = os.path.join(ROOT, "artifacts", "briefs.json")
 SCORE = os.path.join(REPO, "score.json")
 FEEDBACK = os.path.join(REPO, "data", "feedback.csv")
@@ -88,18 +93,28 @@ def predictions() -> pd.DataFrame | None:
     return _predictions_cache["data"]
 
 
+def _artefact_present(path: str) -> bool:
+    try:
+        return os.path.isfile(path) and os.path.getsize(path) > 0
+    except OSError:
+        return False
+
+
 @app.get("/api/health")
 def health() -> dict[str, Any]:
-    return {
-        "ok": True,
-        "artefacts": {
-            "briefs": os.path.exists(BRIEFS),
-            "score": os.path.exists(SCORE),
-            "feedback": os.path.exists(FEEDBACK),
-            "flags": os.path.exists(FLAGS),
-            "predictions": os.path.exists(PREDICTIONS),
-        },
+    artefacts = {
+        "briefs": _artefact_present(BRIEFS),
+        "score": _artefact_present(SCORE),
+        "feedback": _artefact_present(FEEDBACK),
+        "flags": _artefact_present(FLAGS),
+        "predictions": _artefact_present(PREDICTIONS),
     }
+    ok = all(artefacts.values())
+    body: dict[str, Any] = {"ok": ok, "artefacts": artefacts}
+    if not ok:
+        body["missing"] = [name for name, present in artefacts.items() if not present]
+        return JSONResponse(status_code=503, content=body)
+    return body
 
 
 @app.get("/api/meta")
@@ -161,7 +176,19 @@ def brief(region: str, week: str | None = Query(default=None, description="week_
 @app.get("/api/flags")
 def flags(week: str | None = Query(default=None), region: str | None = Query(default=None)) -> dict[str, Any]:
     payload = briefs()
-    rows = [dict(r) for r in payload.get("flags", [])]
+    known_regions = payload.get("regions", [])
+    known_weeks = {w.get("week_start") for w in payload.get("weeks", [])}
+    if region is not None and region not in known_regions:
+        raise HTTPException(
+            status_code=404,
+            detail=f"unknown region {region!r}; expected one of {known_regions}",
+        )
+    if week is not None and week not in known_weeks:
+        raise HTTPException(
+            status_code=404,
+            detail=f"unknown week {week!r}; expected a week_start from /api/meta",
+        )
+    rows = [dict(r) for r in payload.get("flags", []) if r.get("issue_type_id") not in HR_ONLY_TYPES]
     tax = payload.get("taxonomy", {})
     if week:
         rows = [r for r in rows if r["as_of_week_start"] == week]
@@ -197,13 +224,17 @@ def feedback_row(feedback_id: str) -> dict[str, Any]:
     row = fb.loc[feedback_id]
     if isinstance(row, pd.DataFrame):
         row = row.iloc[0]
+    channel = str(row["channel"])
+    redacted = channel == "staff_shift_note"
+    text = redact_shift_details(row["text"]) if redacted else row["text"]
     out = {
         "feedback_id": row["feedback_id"],
-        "channel": row["channel"],
+        "channel": channel,
         "created_at": row["created_at"].isoformat(),
         "store_id": None if pd.isna(row["store_id"]) else row["store_id"],
         "rating": None if pd.isna(row["rating"]) else int(row["rating"]),
-        "text": row["text"],
+        "text": text,
+        "text_redacted": redacted,
     }
     preds = predictions()
     if preds is not None and feedback_id in preds.index:

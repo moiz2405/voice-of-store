@@ -22,10 +22,12 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+import warnings
 
 import joblib
 import numpy as np
 import pandas as pd
+import sklearn
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import f1_score
 
@@ -144,6 +146,7 @@ def train(pack: dict, verbose: bool = True) -> dict:
         "threshold": ACTIONABLE_THRESHOLD,
         "holdout_metrics": metrics,
         "n_train": int(len(df)),
+        "sklearn_version": sklearn.__version__,
     }
     os.makedirs(os.path.dirname(ARTIFACT), exist_ok=True)
     joblib.dump(artifact, ARTIFACT, compress=3)
@@ -158,25 +161,86 @@ def train(pack: dict, verbose: bool = True) -> dict:
     return artifact
 
 
+_MODEL_CACHE: dict[str, tuple[tuple[int, int], dict]] = {}
+# Per-text raw classifier outputs: text_norm -> (issue proba, severity, act proba).
+# Predictions are row-independent, so a cache hit is always identical to re-running
+# transform + predict on that text; the detector still slices by cutoff before calling.
+_ROW_CACHE: dict[int, tuple[dict, dict[str, tuple[np.ndarray, str, float]]]] = {}
+
+
 def load(path: str = ARTIFACT) -> dict:
     if not os.path.exists(path):
         raise FileNotFoundError(
             f"model artifact missing: {path}\n"
             f"fix: python FULL_CODE/classify.py --feedback data/feedback.csv --train"
         )
-    return joblib.load(path)
+    st = os.stat(path)
+    stamp = (st.st_mtime_ns, st.st_size)
+    hit = _MODEL_CACHE.get(path)
+    if hit is not None and hit[0] == stamp:
+        return hit[1]
+    model = joblib.load(path)
+    trained_with = model.get("sklearn_version")
+    if trained_with and trained_with != sklearn.__version__:
+        warnings.warn(
+            f"model artifact was trained with scikit-learn {trained_with}, "
+            f"running with {sklearn.__version__}; retrain with classify.py --train if predictions drift",
+            RuntimeWarning,
+        )
+    if hit is not None:
+        _ROW_CACHE.pop(id(hit[1]), None)
+    _MODEL_CACHE[path] = (stamp, model)
+    return model
+
+
+def _row_cache(model: dict) -> dict[str, tuple[np.ndarray, str, float]]:
+    entry = _ROW_CACHE.get(id(model))
+    if entry is None or entry[0] is not model:
+        entry = (model, {})
+        _ROW_CACHE[id(model)] = entry
+    return entry[1]
 
 
 def predict(pack: dict, model: dict | None = None, fb: pd.DataFrame | None = None) -> pd.DataFrame:
-    """Label every row. The issue-type probability matrix is returned in ``.attrs['proba']``."""
+    """Label every row. The issue-type probability matrix is returned in ``.attrs['proba']``.
+
+    Raw per-text outputs are memoised by ``text_norm`` for the loaded model, so
+    repeated detector calls only transform/predict text they have not seen before.
+    Store attribution and the routability gate still run on the current frame.
+    """
     model = model or load()
     fb = prepare(pack) if fb is None else fb
-    X = transform_features(model["features"], fb)
-    proba = model["clf_issue"].predict_proba(X)
     classes = np.asarray(model["classes"])
+    n = len(fb)
+    if n == 0:
+        out = pd.DataFrame(
+            {c: pd.Series(dtype=object) for c in
+             ["feedback_id", "issue_type_id", "severity", "actionable", "confidence"]},
+            index=fb.index,
+        )
+        out.attrs["proba"] = pd.DataFrame(np.empty((0, len(classes))), columns=classes, index=fb.index)
+        return out
+
+    cache = _row_cache(model)
+    texts = fb["text_norm"].fillna("").astype(str).to_numpy()
+    uniq, inv = np.unique(texts, return_inverse=True)
+    uniq_list = uniq.tolist()
+    missing = [t for t in uniq_list if t not in cache]
+    if missing:
+        Xm = transform_features(model["features"], pd.DataFrame({"text_norm": missing}))
+        pm = model["clf_issue"].predict_proba(Xm).astype(np.float32, copy=False)
+        sm = model["clf_sev"].predict(Xm)
+        am = model["clf_act"].predict_proba(Xm)[:, 1].astype(np.float64, copy=False)
+        for i, text in enumerate(missing):
+            cache[text] = (pm[i].copy(), str(sm[i]), float(am[i]))
+
+    proba_u = np.stack([cache[t][0] for t in uniq_list])
+    sev_u = np.array([cache[t][1] for t in uniq_list], dtype=object)
+    act_u = np.array([cache[t][2] for t in uniq_list], dtype=np.float64)
+    proba = proba_u[inv]
+    sev_i = sev_u[inv]
+    act_p = act_u[inv]
     issue = classes[proba.argmax(1)]
-    sev_i = model["clf_sev"].predict(X)
-    act_p = model["clf_act"].predict_proba(X)[:, 1]
     sev, act = resolve(issue, sev_i, act_p, fb, pack["taxonomy"], model.get("threshold", ACTIONABLE_THRESHOLD))
 
     out = pd.DataFrame(

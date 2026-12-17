@@ -88,6 +88,23 @@ html, body {
 .brand h1 { font-family: var(--serif); font-size: 19px; font-weight: 500; letter-spacing: -0.01em; margin: 0; color: var(--ink); white-space: nowrap; }
 
 .actions { display: flex; align-items: center; gap: 2px; }
+.model-chip {
+  display: inline-flex; align-items: center; gap: 5px; appearance: none; font: inherit;
+  font-size: 11.5px; font-weight: 600; color: var(--ink); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 999px; padding: 4px 9px 4px 11px;
+  white-space: nowrap; cursor: pointer; font-variant-numeric: tabular-nums;
+  transition: border-color 0.15s, background 0.15s;
+}
+.model-chip:hover { border-color: var(--line-2); background: var(--surface-2); }
+.model-chip svg { color: var(--muted); }
+.method-note { color: var(--muted); font-size: 12.5px; line-height: 1.55; margin: 0 0 14px; }
+.method-list { margin: 0; padding-left: 18px; display: grid; gap: 5px; font-size: 12.5px; line-height: 1.5; color: var(--text); }
+.method-list b { color: var(--ink); font-weight: 600; }
+.weekrail-retry {
+  appearance: none; background: none; border: 0; padding: 0 0 0 5px; font: inherit;
+  color: var(--accent); font-weight: 600; cursor: pointer; text-decoration: underline;
+  text-underline-offset: 2px;
+}
 .btn { appearance: none; font: inherit; font-size: 13px; border-radius: var(--radius-sm); padding: 7px 13px; cursor: pointer; border: 1px solid transparent; display: inline-flex; align-items: center; gap: 7px; transition: background 0.15s, border-color 0.15s, color 0.15s; }
 .btn-primary { background: var(--ink); color: var(--on-ink); }
 .btn-primary:hover { background: var(--ink-hover); }
@@ -233,7 +250,7 @@ html, body {
 .hero-card {
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg);
   box-shadow: var(--shadow); padding: 24px 26px 20px; position: relative; overflow: hidden;
-  cursor: pointer; transition: box-shadow 0.18s, border-color 0.18s, transform 0.18s;
+  cursor: default; transition: box-shadow 0.18s, border-color 0.18s, transform 0.18s;
 }
 .hero-card:hover { box-shadow: var(--shadow-lift); transform: translateY(-1px); border-color: var(--line-2); }
 .hero-card::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--sev-low); }
@@ -263,7 +280,8 @@ html, body {
 .hero-quote cite { display: block; margin-top: 6px; font-style: normal; font-size: 11.5px; color: var(--faint); }
 
 .hero-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; flex-wrap: wrap; }
-.hero-more { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 550; color: var(--accent); white-space: nowrap; }
+.hero-more { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 550; color: var(--accent); white-space: nowrap; background: none; border: 0; padding: 2px 0; font-family: inherit; cursor: pointer; }
+.hero-more:hover { text-decoration: underline; text-underline-offset: 3px; }
 
 .storechips { display: flex; gap: 6px; flex-wrap: wrap; }
 .storechip { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 3px 9px; font-size: 11.5px; color: var(--muted); white-space: nowrap; }
@@ -370,6 +388,7 @@ details.flag-ev[open] summary::before { content: "–"; }
 .modal dt { color: var(--faint); }
 .modal dd { margin: 0; color: var(--text); }
 .modal .text { background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 14px; font-size: 13px; line-height: 1.6; white-space: pre-wrap; color: var(--text); }
+.modal-note { color: var(--muted); font-size: 11.5px; margin: 9px 0 0; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
 
 .detail-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin: 18px 0; }

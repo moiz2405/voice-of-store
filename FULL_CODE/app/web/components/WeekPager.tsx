@@ -46,7 +46,21 @@ export function WeekPager({ items, index, onIndexChange, renderItem, label }: Pr
   const animTimer = useRef<number | undefined>(undefined);
   const firstRender = useRef(true);
   const previousIndex = useRef(index);
-  const suppressClick = useRef(false);
+  const suppressClickUntil = useRef(0);
+  const suppressTimer = useRef<number | undefined>(undefined);
+
+  const armSuppressClick = useCallback(() => {
+    suppressClickUntil.current = performance.now() + 320;
+    window.clearTimeout(suppressTimer.current);
+    suppressTimer.current = window.setTimeout(() => {
+      suppressClickUntil.current = 0;
+    }, 340);
+  }, []);
+
+  const clearSuppressClick = useCallback(() => {
+    suppressClickUntil.current = 0;
+    window.clearTimeout(suppressTimer.current);
+  }, []);
 
   const drag = useRef({
     id: -1,
@@ -146,6 +160,7 @@ export function WeekPager({ items, index, onIndexChange, renderItem, label }: Pr
     return () => {
       window.clearTimeout(animTimer.current);
       window.clearTimeout(wheel.current.timer);
+      window.clearTimeout(suppressTimer.current);
     };
   }, []);
 
@@ -168,7 +183,7 @@ export function WeekPager({ items, index, onIndexChange, renderItem, label }: Pr
       lastT: performance.now(),
       vx: 0,
     };
-    suppressClick.current = false;
+    clearSuppressClick();
   };
 
   const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -200,7 +215,7 @@ export function WeekPager({ items, index, onIndexChange, renderItem, label }: Pr
     if (!d.active) return;
     d.active = false;
     track.current?.classList.remove("is-dragging");
-    if (Math.abs(d.dx) > 8) suppressClick.current = true;
+    if (Math.abs(d.dx) > 8) armSuppressClick();
 
     const w = widthRef.current || 1;
     const moved = Math.abs(d.dx) > w * 0.16 || Math.abs(d.vx) > 0.45;
@@ -222,6 +237,7 @@ export function WeekPager({ items, index, onIndexChange, renderItem, label }: Pr
     if (!d.active) return;
     d.active = false;
     track.current?.classList.remove("is-dragging");
+    clearSuppressClick();
     settleBack();
   };
 
@@ -305,8 +321,10 @@ export function WeekPager({ items, index, onIndexChange, renderItem, label }: Pr
         onPointerUp={finishPointer}
         onPointerCancel={cancelPointer}
         onClickCapture={(e) => {
-          if (!suppressClick.current) return;
-          suppressClick.current = false;
+          const until = suppressClickUntil.current;
+          if (!until) return;
+          clearSuppressClick();
+          if (performance.now() > until || e.detail === 0) return;
           e.preventDefault();
           e.stopPropagation();
         }}

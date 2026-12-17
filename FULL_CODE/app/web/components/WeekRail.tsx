@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef } from "react";
-import type { Week } from "@/lib/types";
+import type { FlagsStatus, Week } from "@/lib/types";
 import { MONTHS, isoParts, weekLabel } from "@/lib/format";
 import { ChevronLeft, ChevronRight } from "@/components/icons";
 
@@ -11,19 +11,45 @@ type Props = {
   onChange: (weekStart: string) => void;
   flagsByWeek: Record<string, number>;
   totalFlags: number;
+  flagsStatus: FlagsStatus;
+  flagsError: string | null;
+  onRetryFlags: () => void;
 };
 
 /**
  * The season as a filmstrip: click a week, or wheel, drag or arrow through it.
  */
-export function WeekRail({ weeks, value, onChange, flagsByWeek, totalFlags }: Props) {
+export function WeekRail({
+  weeks,
+  value,
+  onChange,
+  flagsByWeek,
+  totalFlags,
+  flagsStatus,
+  flagsError,
+  onRetryFlags,
+}: Props) {
   const viewport = useRef<HTMLDivElement | null>(null);
   const cells = useRef<Array<HTMLButtonElement | null>>([]);
   const programmatic = useRef(false);
   const settleTimer = useRef<number | undefined>(undefined);
   const scrollTimer = useRef<number | undefined>(undefined);
   const drag = useRef({ active: false, startX: 0, startLeft: 0, moved: false });
-  const suppressClick = useRef(false);
+  const suppressClickUntil = useRef(0);
+  const suppressTimer = useRef<number | undefined>(undefined);
+
+  const armSuppressClick = useCallback(() => {
+    suppressClickUntil.current = performance.now() + 320;
+    window.clearTimeout(suppressTimer.current);
+    suppressTimer.current = window.setTimeout(() => {
+      suppressClickUntil.current = 0;
+    }, 340);
+  }, []);
+
+  const clearSuppressClick = useCallback(() => {
+    suppressClickUntil.current = 0;
+    window.clearTimeout(suppressTimer.current);
+  }, []);
   const firstRender = useRef(true);
   const valueRef = useRef(value);
   valueRef.current = value;
@@ -44,6 +70,14 @@ export function WeekRail({ weeks, value, onChange, flagsByWeek, totalFlags }: Pr
     settleTimer.current = window.setTimeout(() => {
       programmatic.current = false;
     }, motion === "smooth" ? 620 : 90);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      window.clearTimeout(settleTimer.current);
+      window.clearTimeout(scrollTimer.current);
+      window.clearTimeout(suppressTimer.current);
+    };
   }, []);
 
   useEffect(() => {
@@ -124,7 +158,7 @@ export function WeekRail({ weeks, value, onChange, flagsByWeek, totalFlags }: Pr
     const vp = viewport.current;
     if (!vp) return;
     drag.current = { active: true, startX: e.clientX, startLeft: vp.scrollLeft, moved: false };
-    suppressClick.current = false;
+    clearSuppressClick();
     // Capture only once a drag actually starts, so plain clicks still land on cells.
   };
 
@@ -135,7 +169,6 @@ export function WeekRail({ weeks, value, onChange, flagsByWeek, totalFlags }: Pr
     const dx = e.clientX - drag.current.startX;
     if (!drag.current.moved && Math.abs(dx) > 4) {
       drag.current.moved = true;
-      suppressClick.current = true;
       try {
         vp.setPointerCapture(e.pointerId);
       } catch {
@@ -152,7 +185,7 @@ export function WeekRail({ weeks, value, onChange, flagsByWeek, totalFlags }: Pr
     drag.current.active = false;
     drag.current.moved = false;
     if (moved) {
-      suppressClick.current = true;
+      armSuppressClick();
       try {
         if (viewport.current?.hasPointerCapture(e.pointerId)) {
           viewport.current.releasePointerCapture(e.pointerId);
@@ -161,6 +194,20 @@ export function WeekRail({ weeks, value, onChange, flagsByWeek, totalFlags }: Pr
         /* pointer capture already released */
       }
       commit();
+    }
+  };
+
+  const cancelDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!drag.current.active) return;
+    drag.current.active = false;
+    drag.current.moved = false;
+    clearSuppressClick();
+    try {
+      if (viewport.current?.hasPointerCapture(e.pointerId)) {
+        viewport.current.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      /* pointer capture already released */
     }
   };
 
@@ -249,8 +296,10 @@ export function WeekRail({ weeks, value, onChange, flagsByWeek, totalFlags }: Pr
           onPointerUp={endDrag}
           onPointerCancel={endDrag}
           onClickCapture={(e) => {
-            if (!suppressClick.current) return;
-            suppressClick.current = false;
+            const until = suppressClickUntil.current;
+            if (!until) return;
+            clearSuppressClick();
+            if (performance.now() > until || e.detail === 0) return;
             e.preventDefault();
             e.stopPropagation();
           }}
@@ -317,12 +366,25 @@ export function WeekRail({ weeks, value, onChange, flagsByWeek, totalFlags }: Pr
             <kbd>→</kbd>
           </span>
         </span>
-        <span className="weekrail-season">
-          {activeFlags > 0
-            ? `${activeFlags} watchlist ${activeFlags === 1 ? "flag" : "flags"} this week`
-            : "Watchlist clear this week"}
-          <span className="sep">·</span>
-          {totalFlags} this season
+        <span className="weekrail-season" title={flagsError ?? undefined}>
+          {flagsStatus === "loading" ? (
+            "Loading watchlist…"
+          ) : flagsStatus === "error" ? (
+            <>
+              Watchlist unavailable
+              <button type="button" className="weekrail-retry" onClick={onRetryFlags}>
+                Retry
+              </button>
+            </>
+          ) : (
+            <>
+              {activeFlags > 0
+                ? `${activeFlags} watchlist ${activeFlags === 1 ? "flag" : "flags"} this week`
+                : "Watchlist clear this week"}
+              <span className="sep">·</span>
+              {totalFlags} this season
+            </>
+          )}
         </span>
       </div>
 

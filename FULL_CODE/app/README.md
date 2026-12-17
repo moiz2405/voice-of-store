@@ -24,19 +24,21 @@ Artefacts the API expects (built by the commands in the root README):
 | `submission/R5_emerging_flags.csv` | `python FULL_CODE/pipeline.py` |
 | `data/feedback.csv` | the pack |
 
-If either is missing the API answers `503` with the exact command to run, and the dashboard shows it.
+If an artefact the API needs is missing or empty, the endpoint answers `503` with the exact command to run, and the dashboard shows it. `/api/health` returns `200` with `ok: true` only when every listed artefact exists and is non-empty; otherwise it returns `503` with `ok: false`, the `artefacts` map and a `missing` list. The API is read-only.
 
 ## Endpoints
 
 | Method | Path | Returns |
 | --- | --- | --- |
-| GET | `/api/health` | which artefacts exist |
+| GET | `/api/health` | artefact presence; `200` only when all are present and non-empty, else `503` with `missing` |
 | GET | `/api/meta` | weeks, regions, taxonomy, escalation rule, limitations, precision statement |
 | GET | `/api/brief/{region}?week=YYYY-MM-DD` | top-5 issues with quotes, stores, trend, emerging flags |
 | GET | `/api/brief/{region}/latest` | same, latest week |
-| GET | `/api/flags?week=&region=` | the flag rows with issue names and owners |
-| GET | `/api/feedback/{feedback_id}` | one source record (used by the quote click-through) |
+| GET | `/api/flags?week=&region=` | the flag rows with issue names and owners; unknown `week`/`region` returns `404` (valid values with zero results return `200`) |
+| GET | `/api/feedback/{feedback_id}` | one source record; `staff_shift_note` text is redacted with `text_redacted: true` |
 | GET | `/api/summary` | `score.json` summary: primary score, lead, precision, schema problems |
+
+All brief/flag responses exclude `IT05` from ranking, routing and the watchlist; IT05 remains only in the separate non-ranked `hr_only` brief block. Staff-note quotes in `briefs.json` and feedback records from `/api/feedback/{feedback_id}` mask shift labels, `opening`/`closing`, counter numbers and `cashier` roles before display.
 
 ## Notes
 

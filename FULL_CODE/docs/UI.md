@@ -14,7 +14,7 @@ on this screen.
 ## Reading order
 
 ```
-topbar    Voice-of-Store │ Central East North South West │ Model 0.90 ⓘ │ link · print
+topbar    Voice-of-Store │ Central East North South West │ Model 0.91 ⓘ │ link · print
 lede      South · 13–19 Jul 2026                       ‹ 13–19 Jul 2026 · W16 ›
           318 reports this week · 253 need an owner · 1 on the watchlist
 main      ┌ FIX FIRST · HIGH · SUPPLY CHAIN ────────────────────────────────┐
@@ -37,7 +37,7 @@ footer    provenance · Method & limits
 | Was on screen | Now |
 | --- | --- |
 | Four KPI tiles (12 numbers) | one sentence in the lede |
-| Primary / held-out / lead scores | a single `Model 0.90 ⓘ` chip → Method dialog |
+| Primary / held-out / lead scores | a single `Model 0.91 ⓘ` chip → Method dialog |
 | Severity composition card | inside the issue detail dialog |
 | Workload bars with five counts | one stacked bar with a four-row legend |
 | Precision statement + limitations | Method dialog and the detail dialog |
@@ -63,8 +63,8 @@ for all figures. Radius 14–16 px, one soft shadow, one lift on hover.
 ## Interaction
 
 - **Hero or row → issue dialog**: four stat cells, full 12-week chart, severity split, stores, every quote.
-- **Quote or evidence chip → source record**: channel, timestamp, store, raw text.
-- **Model chip / Policy / Method & limits → Method dialog**: formulas, held-out model card, detector design, limits.
+- **Quote or evidence chip → source record**: channel, source timestamp (shown as recorded, no viewer-timezone conversion), store, text (role/shift/counter details redacted for `staff_shift_note`).
+- **Model chip / Policy / Method & limits → Method dialog**: formulas, held-out model card, precision statement, escalation rule, limits and responsible-use notes.
 - Region pills, week stepper (also `←` / `→`), week picker, deep links, `Esc` to close, copy link, print.
 
 ## Print

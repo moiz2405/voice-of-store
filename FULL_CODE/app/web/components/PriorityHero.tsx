@@ -25,18 +25,7 @@ export function PriorityHero({
   const first = issue.quotes[0];
 
   return (
-    <article
-      className={`hero-card sev-${issue.severity}`}
-      role="button"
-      tabIndex={0}
-      onClick={() => onOpenDetail(issue)}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onOpenDetail(issue);
-        }
-      }}
-    >
+    <article className={`hero-card sev-${issue.severity}`}>
       <div className="hero-eyebrow">
         <span>Fix first</span>
         <span className="dot" />
@@ -82,6 +71,7 @@ export function PriorityHero({
 
       {first && (
         <button
+          type="button"
           className="hero-quote"
           onClick={(e) => {
             e.stopPropagation();
@@ -105,10 +95,15 @@ export function PriorityHero({
             </span>
           ))}
         </div>
-        <span className="hero-more">
+        <button
+          type="button"
+          className="hero-more"
+          onClick={() => onOpenDetail(issue)}
+          title={`See the evidence for ${issue.issue_type}`}
+        >
           See the evidence
           <ArrowUpRight />
-        </span>
+        </button>
       </div>
     </article>
   );

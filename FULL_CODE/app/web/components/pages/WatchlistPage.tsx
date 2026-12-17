@@ -12,6 +12,7 @@ export function WatchlistPage() {
   const brief = d.brief;
   const emerging = brief.emerging ?? [];
   const flags = d.flags;
+  const flagsReady = d.flagsStatus === "ready";
   const storeNames = storeNameLookup(d.weeksData);
 
   const weekByStart = new Map(d.weeks.map((w) => [w.week_start, w]));
@@ -31,24 +32,58 @@ export function WatchlistPage() {
           </h2>
           <p>
             {brief.week_label} · {emerging.length === 0 ? "clear this week" : `${emerging.length} active this week`} ·{" "}
-            {flags.length} flag{flags.length === 1 ? "" : "s"} this season
+            {flagsReady
+              ? `${flags.length} flag${flags.length === 1 ? "" : "s"} this season`
+              : d.flagsStatus === "error"
+                ? "watchlist flags unavailable"
+                : "loading watchlist flags…"}
           </p>
         </div>
       </section>
 
       <div className="content">
         <div className="col-main">
+          {d.flagsStatus === "error" && (
+            <section className="notice" style={{ marginBottom: 18, padding: "18px 20px" }}>
+              <h3>Could not load watchlist flags</h3>
+              <p>{d.flagsError ?? "The flag ledger is unavailable right now."}</p>
+              <div className="modal-actions" style={{ justifyContent: "flex-start", marginTop: 12 }}>
+                <button type="button" className="btn btn-primary" onClick={d.retryFlags}>
+                  Retry
+                </button>
+              </div>
+            </section>
+          )}
+
           <WatchList emerging={emerging} onOpenQuote={d.openQuote} title="Active this week" />
 
           <div className="list-head">
             <h3>Season ledger</h3>
             <span>
-              {flags.length} flag{flags.length === 1 ? "" : "s"} in {brief.region} across {d.weeks.length} weeks
+              {flagsReady
+                ? `${flags.length} flag${flags.length === 1 ? "" : "s"} in ${brief.region} across ${d.weeks.length} weeks`
+                : d.flagsStatus === "error"
+                  ? "flags unavailable"
+                  : "loading flags…"}
             </span>
           </div>
 
-          <section className="side-card ledger-card">
-            {seasonFlags.length === 0 ? (
+          <section className="side-card ledger-card" aria-busy={d.flagsStatus === "loading"}>
+            {d.flagsStatus === "loading" ? (
+              <p className="side-empty">
+                <span className="ok">
+                  <Info />
+                </span>
+                Loading this season&apos;s watchlist flags…
+              </p>
+            ) : d.flagsStatus === "error" ? (
+              <p className="side-empty">
+                <span className="ok">
+                  <Info />
+                </span>
+                The season ledger is unavailable until the flags load.
+              </p>
+            ) : seasonFlags.length === 0 ? (
               <p className="side-empty">
                 <span className="ok">
                   <Info />
@@ -139,15 +174,15 @@ export function WatchlistPage() {
               <tbody>
                 <tr>
                   <td>Watchlist flags</td>
-                  <td className="num">{flags.length}</td>
+                  <td className="num">{flagsReady ? flags.length : "—"}</td>
                 </tr>
                 <tr>
                   <td>Weeks with a flag</td>
-                  <td className="num">{weeksWithFlags}</td>
+                  <td className="num">{flagsReady ? weeksWithFlags : "—"}</td>
                 </tr>
                 <tr>
                   <td>Stores flagged</td>
-                  <td className="num">{storesFlagged}</td>
+                  <td className="num">{flagsReady ? storesFlagged : "—"}</td>
                 </tr>
                 <tr>
                   <td>Active this week</td>

@@ -8,9 +8,11 @@ Exit code 0 = every check passed.
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -24,11 +26,13 @@ sys.path.insert(0, ROOT)
 from FULL_CODE import classify, detect, evaluate
 from FULL_CODE.utils.core import (
     FLAG_COLUMNS,
+    HR_ONLY_TYPES,
     ROUTABLE_TYPES,
     attribute_stores,
     attach_weeks,
     evidence_status,
     load_pack,
+    redact_shift_details,
     week_for_date,
 )
 
@@ -209,10 +213,14 @@ def t_cat(pack, sub_dir, full: bool):
 
 def t5_runtime(pack):
     week = week_for_date(pack["weeks"], "2026-09-21")
-    t0 = time.time()
-    detect.detect_week(pack, week.week_start)
-    secs = time.time() - t0
-    check("T5 one week under 10 minutes", secs < 600, f"{secs:.1f}s")
+    timings = []
+    for _ in range(2):
+        t0 = time.perf_counter()
+        detect.detect_week(pack, week.week_start)
+        timings.append(time.perf_counter() - t0)
+    detail = " / ".join(f"{t:.1f}s" for t in timings)
+    print(f"      T5 repeated one-week timings: {detail}")
+    check("T5 repeated one-week runs under 10 minutes", all(t < 600 for t in timings), detail)
 
 
 def t_actionable(pack, sub_dir):
@@ -249,6 +257,121 @@ def t_actionable(pack, sub_dir):
     )
 
 
+def t_policy(pack, sub_dir):
+    """IT05 is HR-only (unranked/unrouted/unwatchlisted) and staff notes are redacted."""
+    preds_p, flags_p, _ = _submission_paths(sub_dir)
+    if not os.path.exists(preds_p) or not os.path.exists(flags_p):
+        check("T-policy HR-only exclusion and redaction", False, "submission files missing")
+        return
+    flags = pd.read_csv(flags_p, dtype={"as_of_week_start": str, "store_id": str})
+    bad_flags = int(flags["issue_type_id"].isin(HR_ONLY_TYPES).sum()) if len(flags) else 0
+    check("T-policy no HR-only types in submission flags", bad_flags == 0, f"{bad_flags} HR-only flag(s)")
+
+    briefs_path = os.path.join(ROOT, "FULL_CODE", "artifacts", "briefs.json")
+    if not os.path.exists(briefs_path):
+        check("T-policy brief excludes IT05 from ranking/routing/watchlist", False, "briefs.json missing")
+        return
+    with open(briefs_path, encoding="utf-8") as fh:
+        payload = json.load(fh)
+
+    leaks = []
+    quotes_seen = 0
+    quote_leaks = []
+    missing_hr_block = []
+    for region_name, weeks in payload.get("briefs", {}).items():
+        for wk_str, body in weeks.items():
+            for issue in body.get("top_issues", []):
+                if issue.get("issue_type_id") in HR_ONLY_TYPES:
+                    leaks.append((region_name, wk_str, "top", issue.get("issue_type_id")))
+                for q in issue.get("quotes", []):
+                    if q.get("channel") == "staff_shift_note":
+                        quotes_seen += 1
+                        if redact_shift_details(q.get("text", "")) != q.get("text", ""):
+                            quote_leaks.append(q.get("feedback_id"))
+            for em in body.get("emerging", []):
+                if em.get("issue_type_id") in HR_ONLY_TYPES:
+                    leaks.append((region_name, wk_str, "emerging", em.get("issue_type_id")))
+            if not set(HR_ONLY_TYPES).issubset((body.get("hr_only") or {}).keys()):
+                missing_hr_block.append((region_name, wk_str))
+    payload_flag_leaks = [
+        r.get("issue_type_id") for r in payload.get("flags", []) if r.get("issue_type_id") in HR_ONLY_TYPES
+    ]
+    check(
+        "T-policy IT05 excluded from brief ranking/watchlist",
+        not leaks and not payload_flag_leaks and bad_flags == 0,
+        f"leaks={leaks[:3]} flag_leaks={payload_flag_leaks[:3]}",
+    )
+    check("T-policy separate non-ranked hr_only block present", not missing_hr_block, str(missing_hr_block[:3]))
+
+    # Recompute routing totals from predictions + feedback, excluding HR-only types.
+    preds = pd.read_csv(preds_p)
+    fb = attribute_stores(attach_weeks(pack["feedback"], pack["weeks"]), pack["stores"])
+    j = fb.merge(preds[["feedback_id", "issue_type_id", "actionable"]], on="feedback_id", how="left")
+    j = j[j["region"].notna()]
+    owner = dict(zip(pack["taxonomy"].issue_type_id, pack["taxonomy"].owner_function))
+    act = j[
+        (j["actionable"] == 1)
+        & (~j["issue_type_id"].str.startswith("NI"))
+        & (~j["issue_type_id"].isin(HR_ONLY_TYPES))
+    ]
+    expected = {}
+    for (r_name, wk), g in act.groupby(["region", "week_start"]):
+        counts = {}
+        for itype, n in g.groupby("issue_type_id").size().items():
+            own = owner.get(itype, "Unassigned")
+            counts[own] = counts.get(own, 0) + int(n)
+        expected[(r_name, pd.Timestamp(wk).date().isoformat())] = counts
+    routing_mismatches = []
+    for region_name, weeks in payload.get("briefs", {}).items():
+        for wk_str, body in weeks.items():
+            got = {r["owner_function"]: r["count"] for r in body.get("routing", [])}
+            if got != expected.get((region_name, wk_str), {}):
+                routing_mismatches.append((region_name, wk_str, got, expected.get((region_name, wk_str), {})))
+    check(
+        "T-policy routing excludes IT05 and matches recomputation",
+        not routing_mismatches,
+        str(routing_mismatches[:1]),
+    )
+    check(
+        "T-policy staff-note quotes redact role/shift/counter details",
+        quotes_seen > 0 and not quote_leaks,
+        f"quotes={quotes_seen} leaks={quote_leaks[:3]}",
+    )
+
+
+def t_evaluate_schema(pack, sub_dir):
+    """Malformed predictions produce a schema report and non-zero exit, not a KeyError."""
+    preds_p, flags_p, _ = _submission_paths(sub_dir)
+    if not os.path.exists(preds_p):
+        check("T-eval malformed predictions degrade to schema_problems", False, "predictions missing")
+        return
+    preds = pd.read_csv(preds_p).drop(columns=["issue_type_id"])
+    with tempfile.TemporaryDirectory() as tmp:
+        bad_preds = os.path.join(tmp, "bad_predictions.csv")
+        preds.to_csv(bad_preds, index=False)
+        out = os.path.join(tmp, "score.json")
+        cmd = [
+            sys.executable,
+            os.path.join(ROOT, "FULL_CODE", "evaluate.py"),
+            "--submission", bad_preds,
+            "--truth", os.path.join(pack["dir"], "feedback_labels_train.csv"),
+            "--flags", os.path.abspath(flags_p),
+            "--feedback", os.path.join(pack["dir"], "feedback.csv"),
+            "--out", out,
+        ]
+        proc = subprocess.run(cmd, capture_output=True, text=True, cwd=ROOT)
+        ok = False
+        detail = proc.stderr[-300:]
+        if proc.returncode != 0 and os.path.exists(out):
+            with open(out, encoding="utf-8") as fh:
+                report = json.load(fh)
+            ok = bool(report.get("schema_problems")) and "classification" not in report.get(
+                "classification_block", {}
+            )
+            detail = str(report.get("schema_problems", [])[:2])
+        check("T-eval malformed predictions degrade to schema_problems", ok, detail)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", default="data/feedback.csv")
@@ -266,6 +389,8 @@ def main() -> None:
     t13_chain_event(pack)
     t5_runtime(pack)
     t_actionable(pack, args.submission)
+    t_policy(pack, args.submission)
+    t_evaluate_schema(pack, args.submission)
     t_cat(pack, args.submission, args.full)
 
     failed = [r for r in RESULTS if not r[1]]
