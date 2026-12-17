@@ -34,7 +34,7 @@ python FULL_CODE/brief.py --feedback data/feedback.csv
 python FULL_CODE/tests/run_tests.py
 
 # Start the API...
-uvicorn FULL_CODE.app.api.main:app --port 8000
+python -m uvicorn FULL_CODE.app.api.main:app --port 8000
 
 # ...and in another terminal the dashboard -> http://localhost:3000
 cd FULL_CODE/app/web
