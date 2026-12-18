@@ -52,12 +52,17 @@ C_ISSUE, C_SEVERITY, C_ACTIONABLE = 24, 8, 8
 
 
 def prepare(pack: dict) -> pd.DataFrame:
+    """Attach calendar weeks and store attribution to every feedback row."""
     fb = attach_weeks(pack["feedback"], pack["weeks"])
     return attribute_stores(fb, pack["stores"])
 
 
 def apply_floor(severity: str, issue_type: str, taxonomy: pd.DataFrame) -> str:
-    """severity = max(policy floor, impact) -- the label rule, in code."""
+    """severity = max(policy floor, impact) -- the label rule, in code.
+
+    Not called: ``resolve`` implements the same floor inline via
+    ``taxonomy.policy_severity_floor``.
+    """
     row = taxonomy.loc[taxonomy.issue_type_id == issue_type, "policy_severity_floor"]
     floor = row.iloc[0] if len(row) else "low"
     return severity if SEV_ORDER[severity] >= SEV_ORDER[floor] else floor
@@ -95,10 +100,16 @@ def resolve(issue, sev_impact, act_prob, df, taxonomy, threshold=ACTIONABLE_THRE
 
 
 def _fit(X, y, C):
+    """Fit one balanced logistic regression; ``C`` is the inverse of the regularization strength."""
     return LogisticRegression(C=C, max_iter=2000, class_weight="balanced").fit(X, y)
 
 
 def train(pack: dict, verbose: bool = True) -> dict:
+    """Train the three classifiers on all labelled rows and save the artifact.
+
+    A forward holdout (weeks 1-10 -> 11-13) is evaluated inside ``train`` when
+    enough rows exist, and its metrics are stored in the artifact.
+    """
     fb = prepare(pack)
     df = pack["labels"].merge(fb, on="feedback_id", how="left", validate="one_to_one")
     if df["text_norm"].isna().any():
@@ -169,6 +180,7 @@ _ROW_CACHE: dict[int, tuple[dict, dict[str, tuple[np.ndarray, str, float]]]] = {
 
 
 def load(path: str = ARTIFACT) -> dict:
+    """Load the model artifact (with a small mtime-keyed cache)."""
     if not os.path.exists(path):
         raise FileNotFoundError(
             f"model artifact missing: {path}\n"
@@ -258,6 +270,7 @@ def predict(pack: dict, model: dict | None = None, fb: pd.DataFrame | None = Non
 
 
 def main() -> None:
+    """CLI: ``classify.py --feedback data/feedback.csv [--train] [--out FILE]``."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--feedback", default="data/feedback.csv")
     ap.add_argument("--out")

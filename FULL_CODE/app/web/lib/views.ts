@@ -8,10 +8,12 @@ export const SEVERITY_LABEL: Record<Severity, string> = {
   low: "Low",
 };
 
+/** Drop the leading "Saffron " from a store name or format. */
 export function shortStoreName(name: string): string {
   return name.replace(/^Saffron\s+/, "");
 }
 
+/** Replace underscores in channel names with spaces (e.g. staff_shift_note -> staff shift note). */
 export function formatChannel(channel: string): string {
   return channel.replace(/_/g, " ");
 }
@@ -37,6 +39,7 @@ export function collectQuotes(brief: Brief): QuoteWithIssue[] {
   return out;
 }
 
+/** Find a store's display format from the region's cached briefs. */
 function findFormat(weeksData: Record<string, Brief> | undefined, storeId: string): string {
   if (!weeksData) return "";
   for (const w of Object.values(weeksData)) {

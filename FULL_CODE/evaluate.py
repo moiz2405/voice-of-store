@@ -42,6 +42,7 @@ FLOOD_CAP = 3.0
 
 
 def validate(preds: pd.DataFrame, flags: pd.DataFrame, fb: pd.DataFrame) -> list[str]:
+    """Check submission schema; returns a list of problem strings (empty = OK)."""
     problems = []
     preds_ok = set(PRED_COLUMNS).issubset(preds.columns)
     if list(preds.columns[:4]) != PRED_COLUMNS:
@@ -78,6 +79,7 @@ def validate(preds: pd.DataFrame, flags: pd.DataFrame, fb: pd.DataFrame) -> list
 
 
 def classification_block(preds: pd.DataFrame, truth: pd.DataFrame) -> dict:
+    """Score the predictions against the truth labels using the brief's formulas."""
     j = truth.merge(preds, on="feedback_id", how="left", suffixes=("_true", ""))
     j = j[j["issue_type_id"].notna()]
     out = {
@@ -102,6 +104,12 @@ def classification_block(preds: pd.DataFrame, truth: pd.DataFrame) -> dict:
 
 def evidence_block(flags: pd.DataFrame, fb: pd.DataFrame, labels: pd.Series, stores: pd.DataFrame,
                    scored_weeks: set) -> tuple[dict, list[dict]]:
+    """Evaluate each flag with ``evidence_status`` (checks a-d).
+
+    Self-scoring uses our own predictions for check (d), as the brief
+    specifies; the organisers substitute the true labels.
+    Returns the summary dict and the per-flag detail rows.
+    """
     details = []
     for flag in flags.to_dict("records"):
         st = evidence_status(flag, fb, labels, stores)
@@ -126,6 +134,8 @@ def evidence_block(flags: pd.DataFrame, fb: pd.DataFrame, labels: pd.Series, sto
 
 def lead_block(details: list[dict], incidents: pd.DataFrame,
                scored_weeks: set) -> dict:
+    """Score lead weeks against the incident key: for each incident, the
+    earliest valid flag week at/after onset and its per-incident score."""
     valid = {(pd.Timestamp(d["as_of_week_start"]), d["store_id"], d["issue_type_id"])
              for d in details if d["valid"]}
     n_scored_weeks = max(len(scored_weeks), 1)
@@ -167,6 +177,7 @@ def lead_block(details: list[dict], incidents: pd.DataFrame,
 
 
 def main() -> None:
+    """CLI: ``evaluate.py --submission submission/R5_predictions.csv --truth data/feedback_labels_train.csv``."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--submission", default="submission/R5_predictions.csv")
     ap.add_argument("--truth", default="data/feedback_labels_train.csv")

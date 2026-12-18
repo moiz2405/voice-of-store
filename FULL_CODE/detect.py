@@ -53,7 +53,11 @@ COOLDOWN_WEEKS = 2  # do not re-flag a cell that was flagged in the previous N w
 
 
 def _cell_table(fb: pd.DataFrame, proba: pd.DataFrame, it_cols: list[str]) -> pd.DataFrame:
-    """One row per (store, week, issue type) with soft and hard counts."""
+    """One row per (store, week, issue type) with soft and hard counts.
+
+    ``n_soft`` sums each row's predicted type probability weighted by the
+    row's confidence; ``n_hard`` counts argmax hits (unweighted).
+    """
     cols = ["store_att", "week_start", "type", "n_soft", "n_hard"]
     base = fb[["store_att", "week_start", "issue_type_id"]]
     mask = base["store_att"].notna().to_numpy()
@@ -95,7 +99,12 @@ def _cell_table(fb: pd.DataFrame, proba: pd.DataFrame, it_cols: list[str]) -> pd
 
 
 def _exposure(fb: pd.DataFrame, week_vol: pd.DataFrame, target_week, formats: dict) -> pd.Series:
-    """E(s,w) = median weekly volume before w (format fallback) x chain seasonality."""
+    """Expected weekly volume E(s,w) for the stores active in ``target_week``.
+
+    E(s,w) = median weekly volume of s before w (falling back to the
+    format median), scaled by a chain-wide seasonality index, with a
+    floor of 1.
+    """
     prior = week_vol[week_vol["week_start"] < target_week]
     chain = prior.groupby("week_start")["n"].sum()
     chain_now = float((fb["week_start"] == target_week).sum())
@@ -120,7 +129,13 @@ def _exposure(fb: pd.DataFrame, week_vol: pd.DataFrame, target_week, formats: di
 
 def _score_week(cells: pd.DataFrame, week_vol: pd.DataFrame, fb: pd.DataFrame,
                 w_start, formats: dict) -> pd.DataFrame:
-    """Ranked candidate cells for one week: p-value against exposure x chain share."""
+    """Ranked candidate cells for one week: Poisson tail against exposure × chain share.
+
+    A cell is a candidate when it has at least ``MIN_HARD_EVIDENCE`` hard
+    hits, ``MIN_SOFT_COUNT`` soft count and a local excess of at least
+    ``MIN_LOCAL_EXCESS``. The leave-one-out chain guard then drops cells
+    whose type looks chain-wide once the store is removed.
+    """
     this = cells[cells["week_start"] == w_start]
     if this.empty:
         return this
@@ -187,6 +202,9 @@ def _score_week(cells: pd.DataFrame, week_vol: pd.DataFrame, fb: pd.DataFrame,
 
 
 def _pick(cand: pd.DataFrame, excluded: set[tuple[str, str]]) -> list[pd.Series]:
+    """Take the best candidates up to MAX_FLAGS_PER_WEEK, skipping cells in
+    ``excluded`` (cooldown), and backfill with a non-Hyper cell when the
+    picked set is all Hyper stores."""
     picked: list[pd.Series] = []
     for _, row in cand.iterrows():
         if len(picked) >= MAX_FLAGS_PER_WEEK:
@@ -292,6 +310,7 @@ def detect_week(pack: dict, as_of, model: dict | None = None) -> pd.DataFrame:
 
 
 def main() -> None:
+    """CLI: ``detect.py --feedback <path>/feedback.csv --as-of YYYY-MM-DD --out <flags.csv>``."""
     ap = argparse.ArgumentParser(description="Emit emerging-issue flags for one calendar week.")
     ap.add_argument("--feedback", required=True, help="path to feedback.csv (data files sit beside it)")
     ap.add_argument("--as-of", required=True, dest="as_of", help="any date inside the target week")

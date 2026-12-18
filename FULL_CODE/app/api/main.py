@@ -76,6 +76,7 @@ def briefs() -> dict[str, Any]:
 
 
 def feedback() -> pd.DataFrame:
+    """The feedback.csv frame, or raises 503 when the file is missing."""
     if not os.path.exists(FEEDBACK):
         raise HTTPException(status_code=503, detail=f"feedback.csv not found at {FEEDBACK}")
     mtime = os.path.getmtime(FEEDBACK)
@@ -90,6 +91,7 @@ def feedback() -> pd.DataFrame:
 
 
 def predictions() -> pd.DataFrame | None:
+    """The submission predictions, or None when the file is missing."""
     if not os.path.exists(PREDICTIONS):
         return None
     mtime = os.path.getmtime(PREDICTIONS)
@@ -104,6 +106,7 @@ def predictions() -> pd.DataFrame | None:
 
 
 def _mtime(path: str) -> float | None:
+    """mtime of ``path``, or None if it does not exist."""
     try:
         return os.path.getmtime(path)
     except OSError:
@@ -131,6 +134,7 @@ def store_master() -> pd.DataFrame:
 
 
 def _store_payload(row: pd.Series) -> dict[str, Any]:
+    """Directory fields for one store row, with numeric fields nulled when missing."""
     def number(value: Any) -> int | None:
         return int(value) if pd.notna(value) else None
 
@@ -149,6 +153,7 @@ def _store_payload(row: pd.Series) -> dict[str, Any]:
 
 
 def _week_label(start: pd.Timestamp, end: pd.Timestamp) -> str:
+    """Human week label, e.g. "13–19 Jul 2026"."""
     a, b = start.date(), end.date()
     if a.month == b.month:
         return f"{a.day}\u2013{b.day} {b:%b %Y}"
@@ -200,6 +205,7 @@ def feedback_attributed() -> pd.DataFrame:
 
 
 def _artefact_present(path: str) -> bool:
+    """True if ``path`` exists and is non-empty."""
     try:
         return os.path.isfile(path) and os.path.getsize(path) > 0
     except OSError:
@@ -208,6 +214,7 @@ def _artefact_present(path: str) -> bool:
 
 @app.get("/api/health")
 def health() -> dict[str, Any]:
+    """Artefact presence; 503 with a ``missing`` list when any is absent."""
     artefacts = {
         "briefs": _artefact_present(BRIEFS),
         "score": _artefact_present(SCORE),
@@ -225,6 +232,8 @@ def health() -> dict[str, Any]:
 
 @app.get("/api/meta")
 def meta() -> dict[str, Any]:
+    """Meta information from briefs.json: counts, weeks, regions, taxonomy,
+    escalation rule, limitations, precision statement."""
     payload = briefs()
     return {
         "generated_at": payload.get("generated_at"),
@@ -241,6 +250,7 @@ def meta() -> dict[str, Any]:
 
 @app.get("/api/regions")
 def regions() -> list[str]:
+    """Region names from the briefs payload."""
     return briefs().get("regions", [])
 
 
@@ -373,6 +383,7 @@ def store_detail(store_id: str) -> dict[str, Any]:
 
 @app.get("/api/brief/{region}/latest")
 def latest_brief(region: str) -> dict[str, Any]:
+    """The latest week brief for ``region``."""
     payload = briefs()
     weeks = payload["briefs"].get(region) or {}
     if not weeks:
@@ -396,6 +407,7 @@ def region_briefs(region: str) -> dict[str, Any]:
 
 @app.get("/api/brief/{region}")
 def brief(region: str, week: str | None = Query(default=None, description="week_start, e.g. 2026-07-13")):
+    """One week of the region's brief; ``week`` defaults to the latest."""
     payload = briefs()
     weeks = payload["briefs"].get(region)
     if not weeks:
@@ -408,6 +420,7 @@ def brief(region: str, week: str | None = Query(default=None, description="week_
 
 @app.get("/api/flags")
 def flags(week: str | None = Query(default=None), region: str | None = Query(default=None)) -> dict[str, Any]:
+    """Flag rows, optionally filtered by week and/or region."""
     payload = briefs()
     known_regions = payload.get("regions", [])
     known_weeks = {w.get("week_start") for w in payload.get("weeks", [])}
@@ -522,6 +535,7 @@ def feedback_list(
 
 @app.get("/api/feedback/{feedback_id}")
 def feedback_row(feedback_id: str) -> dict[str, Any]:
+    """One source record by feedback_id; staff-note text is redacted."""
     fb = feedback()
     if feedback_id not in fb.index:
         raise HTTPException(status_code=404, detail=f"unknown feedback_id {feedback_id}")
@@ -562,6 +576,8 @@ def feedback_row(feedback_id: str) -> dict[str, Any]:
 
 @app.get("/api/summary")
 def summary() -> dict[str, Any]:
+    """The score.json report: primary score, classification, model,
+    lead, evidence, schema problems and notes."""
     if not os.path.exists(SCORE):
         raise HTTPException(status_code=503, detail="score.json missing. Run: python FULL_CODE/evaluate.py")
     try:

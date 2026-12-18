@@ -25,6 +25,8 @@ DETECTOR_CMD = "python FULL_CODE/detect.py --feedback {feedback} --as-of {asof} 
 
 
 def build(feedback_path: str, out_dir: str = "submission", verbose: bool = True) -> dict:
+    """Build the three submission files: predictions, flags (per week via
+    ``detect.detect_week``) and the detector command template."""
     t0 = time.time()
     pack = load_pack(feedback_path)
     os.makedirs(out_dir, exist_ok=True)
@@ -68,6 +70,7 @@ def build(feedback_path: str, out_dir: str = "submission", verbose: bool = True)
 
 
 def main() -> None:
+    """CLI: ``pipeline.py --feedback data/feedback.csv --out submission``."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--feedback", default="data/feedback.csv")
     ap.add_argument("--out", default="submission")

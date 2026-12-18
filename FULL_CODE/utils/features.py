@@ -28,6 +28,10 @@ RISK_CUES = re.compile(
 
 
 def build_vectorizer() -> TfidfVectorizer:
+    """TF-IDF over word (1,2) n-grams of the ``text_norm`` values.
+
+    min_df=2 drops rare tokens, sublinear_tf scales by term frequency.
+    """
     return TfidfVectorizer(
         ngram_range=(1, 2),
         min_df=2,
@@ -38,6 +42,7 @@ def build_vectorizer() -> TfidfVectorizer:
 
 
 def build_char_vectorizer() -> TfidfVectorizer:
+    """TF-IDF over character (2,5) n-grams (``char_wb``) of the text_norm values."""
     return TfidfVectorizer(
         analyzer="char_wb",
         ngram_range=(2, 5),
@@ -49,10 +54,13 @@ def build_char_vectorizer() -> TfidfVectorizer:
 
 
 def fit_features(texts: pd.Series) -> dict:
+    """Fit both vectorizers on the given texts and return them in a dict."""
     return {"word": build_vectorizer().fit(texts), "char": build_char_vectorizer().fit(texts)}
 
 
 def transform_features(feats: dict, df: pd.DataFrame) -> sparse.csr_matrix:
+    """Apply the fitted vectorizers to ``df``'s text_norm values and hstack
+    the word and char blocks into one sparse CSR matrix."""
     text = df["text_norm"]
     return sparse.hstack([feats["word"].transform(text), feats["char"].transform(text)], format="csr")
 

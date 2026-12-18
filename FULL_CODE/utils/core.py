@@ -142,6 +142,7 @@ def _city_locality(stores: pd.DataFrame) -> pd.Series:
 
 
 def locality_map(stores: pd.DataFrame) -> dict[str, str]:
+    """Map each store locality (lowercased) to its store_id."""
     loc = locality_of(stores)
     return {str(k).lower(): v for k, v in zip(loc, stores["store_id"])}
 

@@ -1,5 +1,6 @@
 export const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
+/** Split an ISO date ("2026-07-13") into UTC date parts. */
 export function isoParts(iso: string) {
   const d = new Date(`${iso}T00:00:00Z`);
   return { day: d.getUTCDate(), month: d.getUTCMonth(), year: d.getUTCFullYear() };

@@ -52,6 +52,11 @@ LIMITATIONS = [
 
 
 def _quotes(df: pd.DataFrame, store_meta: pd.DataFrame, k: int = QUOTES) -> list[dict]:
+    """Up to ``k`` evidence quotes from ``df``, best-confidence first.
+
+    Duplicates (same first 60 chars of text_norm) are skipped. Staff-note
+    quotes are redacted via ``redact_shift_details``.
+    """
     picked = []
     seen = set()
     for row in df.sort_values("confidence", ascending=False, kind="mergesort").itertuples():
@@ -96,6 +101,12 @@ def _flag_rows(flags: pd.DataFrame, metrics: dict[tuple[str, str, str], dict]) -
 
 def build(feedback_path: str, out_path: str, predictions_path: str | None = None,
           flags_path: str | None = None, score_path: str = "score.json") -> dict:
+    """Build the regional weekly briefs JSON payload.
+
+    Reads predictions and flags from ``submission/`` if present (otherwise
+    computes predictions on the fly), merges them with attributed feedback,
+    and writes the payload to ``out_path``.
+    """
     pack = load_pack(feedback_path)
     fb = attribute_stores(attach_weeks(pack["feedback"], pack["weeks"]), pack["stores"])
 
@@ -126,14 +137,17 @@ def build(feedback_path: str, out_path: str, predictions_path: str | None = None
     owner_of = dict(zip(taxonomy.index, taxonomy.owner_function))
 
     def series(region: str, itype: str, upto: int, span: int = 12) -> list[int]:
+        """Trailing ``span`` weekly counts for (region, type) up to week ``upto``."""
         lo = max(0, upto - span + 1)
         return [int(hist.get((region, week_starts[i], itype), 0)) for i in range(lo, upto + 1)]
 
     def volume_series(region: str, upto: int, span: int = 12) -> list[int]:
+        """Trailing ``span`` weekly report volumes for ``region`` up to week ``upto``."""
         lo = max(0, upto - span + 1)
         return [int(region_vol.get((region, week_starts[i]), 0)) for i in range(lo, upto + 1)]
 
     def label(wk) -> str:
+        """Human week label, e.g. "13–19 Jul 2026"."""
         a, b = wk.week_start.date(), wk.week_end.date()
         if a.month == b.month:
             return f"{a.day}\u2013{b.day} {b:%b %Y}"
@@ -354,6 +368,7 @@ def build(feedback_path: str, out_path: str, predictions_path: str | None = None
 
 
 def main() -> None:
+    """CLI: ``brief.py --feedback data/feedback.csv`` (writes FULL_CODE/artifacts/briefs.json)."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--feedback", default="data/feedback.csv")
     ap.add_argument("--out", default="FULL_CODE/artifacts/briefs.json")
