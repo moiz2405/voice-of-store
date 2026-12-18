@@ -70,9 +70,11 @@ def _cell_table(fb: pd.DataFrame, proba: pd.DataFrame, it_cols: list[str]) -> pd
     keys = grouped.size().index
     n_g = len(keys)
 
-    # soft counts sum each row's probability per type; hard counts are argmax hits
+    # soft counts sum each row's probability per type, weighted by model confidence;
+    # hard counts are argmax hits (unweighted)
     soft = np.zeros((n_g, n_t), dtype=np.float64)
-    np.add.at(soft, codes, p)
+    conf = fb.loc[sub.index, "confidence"].to_numpy(dtype=np.float64)
+    np.add.at(soft, codes, p * conf[:, None])
     hard = np.zeros((n_g, n_t), dtype=np.float64)
     type_codes = sub["issue_type_id"].map({t: i for i, t in enumerate(it_cols)}).fillna(-1).astype(np.int64).to_numpy()
     hit = type_codes >= 0
@@ -134,8 +136,20 @@ def _score_week(cells: pd.DataFrame, week_vol: pd.DataFrame, fb: pd.DataFrame,
     this["share_local"] = this["n_soft"] / this["N"].clip(lower=1.0)
     this["excess"] = this["share_local"] / this["share_chain"]
 
-    lam = (this["E"] * this["share_chain"]).clip(lower=0.05)
-    this["p"] = np.clip(poisson.sf(this["n_soft"].to_numpy() - 1, lam.to_numpy()), MIN_P, None)
+    # Empirical Bayes dispersion adjustment: if variance > mean (overdispersion),
+    # increase effective lambda to conservatize the Poisson tail; if variance < mean,
+    # decrease lambda for more sensitivity. Clip to avoid extreme adjustments.
+    n_soft_vals = this["n_soft"].to_numpy()
+    if n_soft_vals.size > 1 and n_soft_vals.mean() > 0:
+        variance = n_soft_vals.var()
+        mean = n_soft_vals.mean()
+        dispersion = variance / mean
+        # Clamp dispersion to [0.5, 2.0] to avoid over/under-correction on small samples
+        dispersion = float(np.clip(dispersion, 0.5, 2.0))
+    else:
+        dispersion = 1.0
+    lam_adj = (this["E"] * this["share_chain"] * dispersion).clip(lower=0.05)
+    this["p"] = np.clip(poisson.sf(this["n_soft"].to_numpy() - 1, lam_adj.to_numpy()), MIN_P, None)
 
     cand = this[
         (this["n_hard"] >= MIN_HARD_EVIDENCE)
@@ -219,10 +233,13 @@ def detect_week(pack: dict, as_of, model: dict | None = None) -> pd.DataFrame:
     # causal cooldown: cells already picked in the previous weeks are not re-flagged
     prior_weeks = pack["weeks"][pack["weeks"].week_index < week["week_index"]].sort_values("week_start")
     excluded: set[tuple[str, str]] = set()
+    cooldown_cells: set[tuple[str, str]] = set()
     for pw in prior_weeks.tail(COOLDOWN_WEEKS).itertuples():
         prev = _score_week(cells, week_vol, fb, pw.week_start, formats)
         if prev is not None and len(prev):
-            excluded |= set(zip(prev.head(MAX_FLAGS_PER_WEEK)["store_att"], prev.head(MAX_FLAGS_PER_WEEK)["type"]))
+            these = set(zip(prev.head(MAX_FLAGS_PER_WEEK)["store_att"], prev.head(MAX_FLAGS_PER_WEEK)["type"]))
+            excluded |= these
+            cooldown_cells |= these
 
     cand = _score_week(cells, week_vol, fb, w_start, formats)
     if cand is None or cand.empty:
@@ -234,12 +251,23 @@ def detect_week(pack: dict, as_of, model: dict | None = None) -> pd.DataFrame:
     labels = pd.Series(preds["issue_type_id"].to_numpy(), index=preds["feedback_id"].to_numpy())
     flags = []
     for row in picked:
-        cell_rows = fb[
+        # Prioritize rows where store was matched via store_id (more reliable than locality)
+        store_priority = fb.loc[
             (fb["store_att"] == row["store_att"])
             & (fb["week_start"] == w_start)
             & (fb["issue_type_id"] == row["type"])
-        ].sort_values("confidence", ascending=False)
-        ids = cell_rows["feedback_id"].head(EVIDENCE_PER_FLAG).tolist()
+        , "store_src"]
+        # Sort so store_id-sourced rows appear before locality-sourced rows
+        fb_sub = fb[
+            (fb["store_att"] == row["store_att"])
+            & (fb["week_start"] == w_start)
+            & (fb["issue_type_id"] == row["type"])
+        ].copy()
+        fb_sub["_store_priority"] = fb_sub["store_src"].map(
+            {"store_id": 0, "locality": 1, "": 2}
+        )
+        fb_sub = fb_sub.sort_values("_store_priority").drop(columns="_store_priority")
+        ids = fb_sub["feedback_id"].head(EVIDENCE_PER_FLAG).tolist()
         if len(ids) < MIN_HARD_EVIDENCE:
             continue
         flag = {
@@ -258,6 +286,7 @@ def detect_week(pack: dict, as_of, model: dict | None = None) -> pd.DataFrame:
     out = pd.DataFrame(flags, columns=FLAG_COLUMNS)
     out.attrs["candidates"] = int(len(cand))
     out.attrs["excluded"] = len(excluded)
+    out.attrs["cooldown_cells"] = len(cooldown_cells)
     out.attrs["week"] = (w_start.date().isoformat(), w_end.date().isoformat())
     return out
 

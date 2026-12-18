@@ -131,6 +131,16 @@ def locality_of(stores: pd.DataFrame) -> pd.Series:
     return stores["store_name"].str.replace(r"^Saffron (?:Hyper|Market|Express)\s+", "", regex=True)
 
 
+def _city_locality(stores: pd.DataFrame) -> pd.Series:
+    """Fall back to city name for stores lacking a dedicated locality token.
+
+    e.g. 'Saffron Market Gariahat' city='Gariahat' -> 'Gariahat' is added as
+    an additional locality token so that feedback text mentioning the city
+    can match even without the Saffron Market/Hyper/Express prefix.
+    """
+    return stores["city"].fillna("").astype(str)
+
+
 def locality_map(stores: pd.DataFrame) -> dict[str, str]:
     loc = locality_of(stores)
     return {str(k).lower(): v for k, v in zip(loc, stores["store_id"])}
@@ -147,6 +157,8 @@ def attribute_stores(fb: pd.DataFrame, stores: pd.DataFrame) -> pd.DataFrame:
 
     Check (b) of the evidence rule allows a locality match **only** when
     ``store_id`` is empty, so that is the only case we fill here.
+    A secondary fallback matches city names from ``store_master.csv`` when
+    the primary ``Saffron [Market/Hyper/Express] [locality]`` regex fails.
     """
     out = fb.copy()
     out["store_att"] = out["store_id"]
@@ -155,14 +167,25 @@ def attribute_stores(fb: pd.DataFrame, stores: pd.DataFrame) -> pd.DataFrame:
     if missing.any():
         pat = locality_regex(stores)
         loc = locality_map(stores)
+        city_loc = _city_locality(stores)  # new: city-level fallback
 
         def _find(text: str):
             m = pat.search(str(text).lower())
-            return loc.get(m.group(0)) if m else None
+            if m:
+                return loc.get(m.group(0))
+            # fallback: try matching city name
+            ct = str(text).lower()
+            for city in city_loc:
+                if city and city.lower() in ct:
+                    # use the store_id of the first match city
+                    matches = stores[stores.city == city]
+                    if len(matches):
+                        return matches.iloc[0]["store_id"]
+            return None
 
         found = out.loc[missing, "text_norm"].map(_find)
         out.loc[missing, "store_att"] = found
-        out.loc[missing & found.notna(), "store_src"] = "locality"
+        out.loc[missing & found.notna(), "store_src"] = "locality2city"
     fmt_map = dict(zip(stores.store_id, stores["format"]))
     region_map = dict(zip(stores.store_id, stores["region"]))
     out["format"] = out["store_att"].map(fmt_map)
