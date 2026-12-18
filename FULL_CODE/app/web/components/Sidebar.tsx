@@ -1,17 +1,19 @@
 "use client";
 
-import type { ReactElement } from "react";
+import { useEffect, useId, useState, type ReactElement } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { NAV_ITEMS, navItemForPath, withContext, type NavKey } from "@/lib/nav";
 import { useDashboard } from "./DashboardContext";
 import {
   ActionIcon,
+  ChevronDown,
   ChevronLeft,
   Close,
   DepartmentsIcon,
   FeedbackIcon,
   IssuesIcon,
+  MapPinIcon,
   OverviewIcon,
   StoresIcon,
   WatchlistIcon,
@@ -21,11 +23,17 @@ const NAV_ICONS: Record<NavKey, (props: { size?: number }) => ReactElement> = {
   overview: OverviewIcon,
   issues: IssuesIcon,
   feedback: FeedbackIcon,
+  "unlocated-feedback": MapPinIcon,
   departments: DepartmentsIcon,
   stores: StoresIcon,
   watchlist: WatchlistIcon,
   "action-center": ActionIcon,
 };
+
+const FEEDBACK_CHILDREN: Array<{ key: NavKey; label: string; href: string }> = [
+  { key: "feedback", label: "Feedback", href: "/feedback" },
+  { key: "unlocated-feedback", label: "Unlocated Feedback", href: "/unlocated-feedback" },
+];
 
 type Props = {
   region: string;
@@ -35,6 +43,102 @@ type Props = {
   onToggleCollapsed: () => void;
   onCloseMobile: () => void;
 };
+
+/**
+ * The Feedback nav item as an expandable group: clicking it reveals the
+ * Feedback and Unlocated Feedback pages. On the collapsed rail it collapses
+ * back to a single icon link to the active child.
+ */
+function FeedbackNavGroup({
+  activeKey,
+  count,
+  collapsed,
+  region,
+  week,
+  onNavigate,
+}: {
+  activeKey: NavKey;
+  count: number | undefined;
+  collapsed: boolean;
+  region: string;
+  week: string;
+  onNavigate: () => void;
+}) {
+  const listId = `${useId()}-feedback-sublist`;
+  const activeChild = FEEDBACK_CHILDREN.find((item) => item.key === activeKey);
+  const [expanded, setExpanded] = useState(Boolean(activeChild));
+
+  useEffect(() => {
+    if (activeChild) setExpanded(true);
+  }, [activeChild]);
+
+  if (collapsed) {
+    const target = activeChild ?? FEEDBACK_CHILDREN[0];
+    return (
+      <Link
+        href={withContext(target.href, region, week)}
+        className={`side-link${activeChild ? " is-active" : ""}`}
+        aria-current={activeChild ? "page" : undefined}
+        title={target.label}
+        onClick={onNavigate}
+      >
+        <span className="side-icon">
+          <FeedbackIcon size={16} />
+        </span>
+        <span className="side-label">Feedback</span>
+        {typeof count === "number" && count > 0 && (
+          <span className="side-badge" aria-hidden="true">
+            {count}
+          </span>
+        )}
+      </Link>
+    );
+  }
+
+  return (
+    <div className="side-group">
+      <button
+        type="button"
+        className={`side-link side-group-toggle${activeChild ? " is-active" : ""}`}
+        aria-expanded={expanded}
+        aria-controls={listId}
+        onClick={() => setExpanded((value) => !value)}
+      >
+        <span className="side-icon">
+          <FeedbackIcon size={16} />
+        </span>
+        <span className="side-label">Feedback</span>
+        {typeof count === "number" && count > 0 && (
+          <span className="side-badge" aria-hidden="true">
+            {count}
+          </span>
+        )}
+        <span className="side-group-chevron" aria-hidden="true">
+          <ChevronDown size={13} />
+        </span>
+      </button>
+
+      <div id={listId} className={`side-sublist${expanded ? " is-open" : ""}`} inert={!expanded}>
+        <div className="side-sublist-inner">
+          {FEEDBACK_CHILDREN.map((item) => {
+            const active = activeKey === item.key;
+            return (
+              <Link
+                key={item.key}
+                href={withContext(item.href, region, week)}
+                className={`side-link side-sublink${active ? " is-active" : ""}`}
+                aria-current={active ? "page" : undefined}
+                onClick={onNavigate}
+              >
+                <span className="side-label">{item.label}</span>
+              </Link>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export function Sidebar({
   region,
@@ -92,6 +196,23 @@ export function Sidebar({
 
       <nav className="side-nav" aria-label="Primary navigation">
         {NAV_ITEMS.map((item) => {
+          // Unlocated Feedback is rendered inside the expandable Feedback group.
+          if (item.key === "unlocated-feedback") return null;
+
+          if (item.key === "feedback") {
+            return (
+              <FeedbackNavGroup
+                key={item.key}
+                activeKey={activeKey}
+                count={counts.feedback}
+                collapsed={collapsed}
+                region={region}
+                week={week}
+                onNavigate={onCloseMobile}
+              />
+            );
+          }
+
           const Icon = NAV_ICONS[item.key];
           const active = item.key === activeKey;
           const count = counts[item.key];

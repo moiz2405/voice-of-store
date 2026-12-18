@@ -160,6 +160,15 @@ export function ActionIcon({ size = 16 }: P) {
   );
 }
 
+export function MapPinIcon({ size = 16 }: P) {
+  return (
+    <svg {...base(size)}>
+      <path d="M8 14s4.2-3.4 4.2-7A4.2 4.2 0 0 0 3.8 7c0 3.6 4.2 7 4.2 7Z" />
+      <circle cx="8" cy="7" r="1.5" />
+    </svg>
+  );
+}
+
 export function MenuIcon({ size = 16 }: P) {
   return (
     <svg {...base(size)}>

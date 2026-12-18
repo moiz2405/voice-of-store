@@ -1,4 +1,4 @@
-import type { Brief, FeedbackRow, FlagRow, Meta, Summary } from "./types";
+import type { Brief, FeedbackListRow, FeedbackRow, FlagRow, Meta, Summary } from "./types";
 
 export const API_BASE = process.env.NEXT_PUBLIC_API_BASE || "http://127.0.0.1:8000";
 
@@ -23,4 +23,16 @@ export const api = {
       `/api/flags${region ? `?region=${encodeURIComponent(region)}` : ""}`
     ),
   feedbackRow: (id: string) => get<FeedbackRow>(`/api/feedback/${encodeURIComponent(id)}`),
+  feedbackList: (params: {
+    region?: string;
+    week?: string;
+    locatedBy?: "store_id" | "text";
+  } = {}) => {
+    const query = new URLSearchParams();
+    if (params.region) query.set("region", params.region);
+    if (params.week) query.set("week", params.week);
+    if (params.locatedBy) query.set("located_by", params.locatedBy);
+    const qs = query.toString();
+    return get<{ count: number; rows: FeedbackListRow[] }>(`/api/feedback${qs ? `?${qs}` : ""}`);
+  },
 };

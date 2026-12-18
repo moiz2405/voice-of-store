@@ -21,7 +21,13 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 REPO = os.path.dirname(ROOT)
 if REPO not in sys.path:
     sys.path.insert(0, REPO)
-from FULL_CODE.utils.core import HR_ONLY_TYPES, redact_shift_details
+from FULL_CODE.utils.core import (
+    HR_ONLY_TYPES,
+    attribute_stores,
+    attach_weeks,
+    load_pack,
+    redact_shift_details,
+)
 BRIEFS = os.path.join(ROOT, "artifacts", "briefs.json")
 SCORE = os.path.join(REPO, "score.json")
 FEEDBACK = os.path.join(REPO, "data", "feedback.csv")
@@ -44,6 +50,7 @@ app.add_middleware(
 _briefs_cache: dict[str, Any] = {"mtime": None, "data": None}
 _feedback_cache: dict[str, Any] = {"mtime": None, "data": None}
 _predictions_cache: dict[str, Any] = {"mtime": None, "data": None}
+_feedback_list_cache: dict[str, Any] = {"key": None, "data": None}
 
 
 def briefs() -> dict[str, Any]:
@@ -91,6 +98,57 @@ def predictions() -> pd.DataFrame | None:
         _predictions_cache["data"] = preds
         _predictions_cache["mtime"] = mtime
     return _predictions_cache["data"]
+
+
+def _mtime(path: str) -> float | None:
+    try:
+        return os.path.getmtime(path)
+    except OSError:
+        return None
+
+
+def feedback_attributed() -> pd.DataFrame:
+    """Every feedback row with its calendar week, store attribution and prediction.
+
+    Uses the same ``attach_weeks`` + ``attribute_stores`` helpers as the pipeline,
+    so ``store_src`` splits rows exactly like the briefs do:
+    ``store_id`` rows had a store id in the CSV; ``locality2city`` rows were
+    located from the feedback text instead.
+    """
+    data_dir = os.path.dirname(FEEDBACK)
+    watched = [
+        FEEDBACK,
+        PREDICTIONS,
+        os.path.join(data_dir, "store_master.csv"),
+        os.path.join(data_dir, "week_calendar.csv"),
+        os.path.join(data_dir, "issue_taxonomy.csv"),
+    ]
+    key = tuple(_mtime(p) for p in watched)
+    if _feedback_list_cache["key"] != key or _feedback_list_cache["data"] is None:
+        try:
+            pack = load_pack(FEEDBACK)
+            fb = attach_weeks(pack["feedback"], pack["weeks"])
+            fb = attribute_stores(fb, pack["stores"])
+        except (OSError, ValueError, KeyError) as exc:
+            raise HTTPException(status_code=503, detail=f"feedback.csv could not be read: {exc}") from exc
+        fb["store_name"] = fb["store_att"].map(
+            dict(zip(pack["stores"]["store_id"], pack["stores"]["store_name"]))
+        )
+        preds = predictions()
+        if preds is not None:
+            fb = fb.merge(
+                preds[["feedback_id", "issue_type_id", "severity", "actionable"]].reset_index(drop=True),
+                on="feedback_id",
+                how="left",
+            )
+        else:
+            fb["issue_type_id"] = None
+            fb["severity"] = None
+            fb["actionable"] = None
+        fb["week_day"] = fb["week_start"].dt.date.astype(str)
+        _feedback_list_cache["data"] = fb
+        _feedback_list_cache["key"] = key
+    return _feedback_list_cache["data"]
 
 
 def _artefact_present(path: str) -> bool:
@@ -214,6 +272,77 @@ def flags(week: str | None = Query(default=None), region: str | None = Query(def
             else r.get("evidence_feedback_ids", [])
         )
     return {"count": len(rows), "flags": rows}
+
+
+@app.get("/api/feedback")
+def feedback_list(
+    region: str | None = Query(default=None),
+    week: str | None = Query(default=None),
+    located_by: str | None = Query(
+        default=None,
+        description="'store_id' = store id present in the CSV, 'text' = store located from the feedback text",
+    ),
+) -> dict[str, Any]:
+    """List feedback for a region and week, split by how the store was located."""
+    payload = briefs()
+    known_regions = payload.get("regions", [])
+    known_weeks = {w.get("week_start") for w in payload.get("weeks", [])}
+    if region is not None and region not in known_regions:
+        raise HTTPException(
+            status_code=404,
+            detail=f"unknown region {region!r}; expected one of {known_regions}",
+        )
+    if week is not None and week not in known_weeks:
+        raise HTTPException(
+            status_code=404,
+            detail=f"unknown week {week!r}; expected a week_start from /api/meta",
+        )
+    if located_by is not None and located_by not in {"store_id", "text"}:
+        raise HTTPException(status_code=422, detail="located_by must be 'store_id' or 'text'")
+
+    fb = feedback_attributed()
+    sub = fb[fb["region"].notna()]
+    if region:
+        sub = sub[sub["region"] == region]
+    if week:
+        sub = sub[sub["week_day"] == week]
+    if located_by == "store_id":
+        sub = sub[sub["store_src"] == "store_id"]
+    elif located_by == "text":
+        sub = sub[sub["store_src"] == "locality2city"]
+    else:
+        sub = sub[sub["store_src"].isin(["store_id", "locality2city"])]
+    sub = sub[sub["issue_type_id"].notna()].sort_values("created_at", ascending=False, kind="mergesort")
+
+    tax = payload.get("taxonomy", {})
+    rows: list[dict[str, Any]] = []
+    for row in sub.itertuples(index=False):
+        channel = str(row.channel)
+        redacted = channel == "staff_shift_note"
+        text = redact_shift_details(row.text) if redacted else str(row.text)
+        issue_id = str(row.issue_type_id)
+        info = tax.get(issue_id, {})
+        rows.append(
+            {
+                "feedback_id": row.feedback_id,
+                "channel": channel,
+                "created_at": row.created_at.isoformat() if pd.notna(row.created_at) else None,
+                "store_id": None if pd.isna(row.store_id) else str(row.store_id),
+                "store_name": str(row.store_name) if pd.notna(row.store_name) else "",
+                "located_by": "store_id" if row.store_src == "store_id" else "text",
+                "region": row.region,
+                "week_start": row.week_day,
+                "rating": None if pd.isna(row.rating) else int(row.rating),
+                "text": text,
+                "text_redacted": redacted,
+                "issue_type_id": issue_id,
+                "issue_type": info.get("issue_type", issue_id),
+                "owner_function": info.get("owner_function", ""),
+                "severity": str(row.severity) if pd.notna(row.severity) else "low",
+                "actionable": int(row.actionable) if pd.notna(row.actionable) else 0,
+            }
+        )
+    return {"count": len(rows), "rows": rows}
 
 
 @app.get("/api/feedback/{feedback_id}")

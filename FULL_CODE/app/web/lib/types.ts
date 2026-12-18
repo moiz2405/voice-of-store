@@ -150,6 +150,27 @@ export type FeedbackRow = {
   actionable?: number;
 };
 
+/** A feedback row listed on the Feedback / Unlocated Feedback pages. */
+export type FeedbackListRow = {
+  feedback_id: string;
+  channel: string;
+  created_at: string;
+  store_id: string | null;
+  store_name: string;
+  /** "store_id" when the CSV carried a store id; "text" when located from the statement. */
+  located_by: "store_id" | "text";
+  region: string;
+  week_start: string;
+  rating: number | null;
+  text: string;
+  text_redacted?: boolean;
+  issue_type_id: string;
+  issue_type: string;
+  owner_function: string;
+  severity: Severity;
+  actionable: number;
+};
+
 export type Summary = {
   primary_score: number;
   model?: {

@@ -76,6 +76,29 @@ if regions:
     expect_status("/api/flags?region=__not_a_region__", 404)
     expect_status("/api/flags?week=1999-01-04", 404)
 
+# Feedback list endpoint splits rows by how the store was located.
+if regions and meta.get("weeks"):
+    region0 = regions[0]
+    week0 = meta["weeks"][0]["week_start"]
+    mapped = get(f"/api/feedback?region={region0}&week={week0}&located_by=store_id")
+    if any(r.get("located_by") != "store_id" or r.get("store_id") is None for r in mapped.get("rows", [])):
+        ok = False
+        print("    /api/feedback?located_by=store_id returned a row without a CSV store id")
+    located = get(f"/api/feedback?region={region0}&week={week0}&located_by=text")
+    if any(
+        r.get("located_by") != "text" or r.get("store_id") is not None or not r.get("store_name")
+        for r in located.get("rows", [])
+    ):
+        ok = False
+        print("    /api/feedback?located_by=text returned a row with a CSV store id or no store name")
+    combined = get(f"/api/feedback?region={region0}&week={week0}")
+    if combined.get("count") != mapped.get("count", 0) + located.get("count", 0):
+        ok = False
+        print("    /api/feedback count without located_by is not the store_id + text split")
+    expect_status("/api/feedback?region=__not_a_region__", 404)
+    expect_status("/api/feedback?week=1999-01-04", 404)
+    expect_status("/api/feedback?located_by=bogus", 422)
+
 # Health must fail closed when an artefact is missing.
 saved_briefs = api_main.BRIEFS
 try:

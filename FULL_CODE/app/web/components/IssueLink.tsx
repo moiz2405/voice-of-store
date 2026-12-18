@@ -17,6 +17,7 @@ export function IssueLink({
   title,
   region,
   week,
+  basePath,
   onNavigate,
 }: {
   issueTypeId: string;
@@ -25,6 +26,8 @@ export function IssueLink({
   title?: string;
   region?: string;
   week?: string;
+  /** Feedback page to link to; defaults to /feedback. */
+  basePath?: string;
   onNavigate?: () => void;
 }) {
   const d = useDashboard();
@@ -32,7 +35,7 @@ export function IssueLink({
   const targetWeek = week ?? d.week;
   return (
     <Link
-      href={feedbackForIssue(issueTypeId, targetRegion, targetWeek)}
+      href={feedbackForIssue(issueTypeId, targetRegion, targetWeek, basePath)}
       className={className ? `issue-link ${className}` : "issue-link"}
       title={title ?? "Open feedback for this issue"}
       onClick={(e) => {

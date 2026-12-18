@@ -2,6 +2,7 @@ export type NavKey =
   | "overview"
   | "issues"
   | "feedback"
+  | "unlocated-feedback"
   | "departments"
   | "stores"
   | "watchlist"
@@ -17,6 +18,7 @@ export const NAV_ITEMS: NavItem[] = [
   { key: "overview", label: "Overview", href: "/" },
   { key: "issues", label: "Issues", href: "/issues" },
   { key: "feedback", label: "Feedback", href: "/feedback" },
+  { key: "unlocated-feedback", label: "Unlocated Feedback", href: "/unlocated-feedback" },
   { key: "departments", label: "Departments", href: "/departments" },
   { key: "stores", label: "Stores", href: "/stores" },
   { key: "watchlist", label: "Emerging Issue Detection", href: "/watchlist" },
@@ -30,14 +32,19 @@ export function withContext(href: string, region: string, week: string): string 
   return `${href}?${params.toString()}`;
 }
 
-/** Link to the feedback page filtered to one issue type, keeping region/week context. */
-export function feedbackForIssue(issueTypeId: string, region: string, week: string): string {
+/** Link to a feedback page filtered to one issue type, keeping region/week context. */
+export function feedbackForIssue(
+  issueTypeId: string,
+  region: string,
+  week: string,
+  basePath: string = "/feedback"
+): string {
   const params = new URLSearchParams();
   if (region) params.set("region", region);
   if (week) params.set("week", week);
   if (issueTypeId) params.set("issue", issueTypeId);
   const query = params.toString();
-  return query ? `/feedback?${query}` : "/feedback";
+  return query ? `${basePath}?${query}` : basePath;
 }
 
 export function navItemForPath(pathname: string): NavItem {
