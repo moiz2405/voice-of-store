@@ -23,6 +23,7 @@ if REPO not in sys.path:
     sys.path.insert(0, REPO)
 from FULL_CODE.utils.core import (
     HR_ONLY_TYPES,
+    SEVERITIES,
     attribute_stores,
     attach_weeks,
     load_pack,
@@ -33,6 +34,7 @@ SCORE = os.path.join(REPO, "score.json")
 FEEDBACK = os.path.join(REPO, "data", "feedback.csv")
 FLAGS = os.path.join(REPO, "submission", "R5_emerging_flags.csv")
 PREDICTIONS = os.path.join(REPO, "submission", "R5_predictions.csv")
+STORES = os.path.join(REPO, "data", "store_master.csv")
 
 app = FastAPI(
     title="Voice-of-Store API",
@@ -51,6 +53,7 @@ _briefs_cache: dict[str, Any] = {"mtime": None, "data": None}
 _feedback_cache: dict[str, Any] = {"mtime": None, "data": None}
 _predictions_cache: dict[str, Any] = {"mtime": None, "data": None}
 _feedback_list_cache: dict[str, Any] = {"key": None, "data": None}
+_stores_cache: dict[str, Any] = {"mtime": None, "data": None}
 
 
 def briefs() -> dict[str, Any]:
@@ -105,6 +108,51 @@ def _mtime(path: str) -> float | None:
         return os.path.getmtime(path)
     except OSError:
         return None
+
+
+def store_master() -> pd.DataFrame:
+    """The store directory, reloaded whenever ``store_master.csv`` changes."""
+    if not os.path.exists(STORES):
+        raise HTTPException(
+            status_code=503,
+            detail="store_master.csv is missing. Restore data/store_master.csv from the pack.",
+        )
+    mtime = os.path.getmtime(STORES)
+    if _stores_cache["mtime"] != mtime:
+        try:
+            data = pd.read_csv(STORES)
+        except (OSError, ValueError) as exc:
+            raise HTTPException(
+                status_code=503, detail=f"store_master.csv could not be read: {exc}"
+            ) from exc
+        _stores_cache["data"] = data
+        _stores_cache["mtime"] = mtime
+    return _stores_cache["data"]
+
+
+def _store_payload(row: pd.Series) -> dict[str, Any]:
+    def number(value: Any) -> int | None:
+        return int(value) if pd.notna(value) else None
+
+    opened = row.get("opened_date")
+    return {
+        "store_id": str(row["store_id"]),
+        "store_name": str(row["store_name"]),
+        "city": str(row["city"]),
+        "state": str(row["state"]),
+        "region": str(row["region"]),
+        "format": str(row["format"]),
+        "size_sqft": number(row.get("size_sqft")),
+        "avg_weekly_footfall": number(row.get("avg_weekly_footfall")),
+        "opened_date": str(opened) if pd.notna(opened) else None,
+    }
+
+
+def _week_label(start: pd.Timestamp, end: pd.Timestamp) -> str:
+    a, b = start.date(), end.date()
+    if a.month == b.month:
+        return f"{a.day}\u2013{b.day} {b:%b %Y}"
+    return f"{a.day} {a:%b}\u2013{b.day} {b:%b %Y}"
 
 
 def feedback_attributed() -> pd.DataFrame:
@@ -194,6 +242,133 @@ def meta() -> dict[str, Any]:
 @app.get("/api/regions")
 def regions() -> list[str]:
     return briefs().get("regions", [])
+
+
+@app.get("/api/stores")
+def stores() -> dict[str, Any]:
+    """The full store directory, used by the store search page."""
+    directory = store_master().sort_values(["region", "store_name"], kind="mergesort")
+    rows = [_store_payload(row) for _, row in directory.iterrows()]
+    return {"count": len(rows), "stores": rows}
+
+
+@app.get("/api/stores/{store_id}")
+def store_detail(store_id: str) -> dict[str, Any]:
+    """One store's directory details plus its computed weekly feedback history."""
+    directory = store_master()
+    matches = directory[directory["store_id"].astype(str) == store_id]
+    if matches.empty:
+        raise HTTPException(status_code=404, detail=f"unknown store_id {store_id!r}")
+    info = _store_payload(matches.iloc[0])
+
+    payload = briefs()
+    taxonomy = payload.get("taxonomy", {})
+    week_meta = {w.get("week_start"): w for w in payload.get("weeks", [])}
+    store_flags: dict[str, list[dict[str, Any]]] = {}
+    for flag in payload.get("flags", []):
+        if flag.get("store_id") == store_id:
+            store_flags.setdefault(flag.get("as_of_week_start"), []).append(flag)
+
+    fb = feedback_attributed()
+    rows = fb[(fb["store_att"] == store_id) & fb["issue_type_id"].notna()]
+
+    weeks: dict[str, dict[str, Any]] = {}
+    for week_day, group in rows.groupby("week_day", sort=True):
+        meta = week_meta.get(week_day, {})
+        start = pd.Timestamp(week_day)
+        end = (
+            pd.Timestamp(meta["week_end"])
+            if meta.get("week_end")
+            else start + pd.Timedelta(days=6)
+        )
+
+        mix = group["severity"].value_counts().to_dict()
+        severity_mix = {sev: int(mix.get(sev, 0)) for sev in SEVERITIES}
+
+        issues: list[dict[str, Any]] = []
+        for issue_id, cell in group.groupby("issue_type_id", sort=False):
+            issue_info = taxonomy.get(str(issue_id), {})
+            severities = cell["severity"].dropna()
+            worst = max(severities, key=lambda s: SEVERITIES.index(s)) if len(severities) else "low"
+            issues.append(
+                {
+                    "issue_type_id": str(issue_id),
+                    "issue_type": issue_info.get("issue_type", str(issue_id)),
+                    "owner_function": issue_info.get("owner_function", ""),
+                    "count": int(len(cell)),
+                    "actionable_count": int((cell["actionable"] == 1).sum()),
+                    "severity": str(worst),
+                }
+            )
+        issues.sort(key=lambda item: (-item["count"], item["issue_type_id"]))
+        issues = issues[:8]
+
+        quotes: list[dict[str, Any]] = []
+        seen_texts: set[str] = set()
+        for row in group.sort_values("created_at", ascending=False, kind="mergesort").itertuples():
+            text_key = str(row.text_norm)[:60]
+            if text_key in seen_texts:
+                continue
+            seen_texts.add(text_key)
+            redacted = str(row.channel) == "staff_shift_note"
+            text = redact_shift_details(row.text) if redacted else str(row.text)
+            quote_info = taxonomy.get(str(row.issue_type_id), {})
+            quotes.append(
+                {
+                    "feedback_id": row.feedback_id,
+                    "channel": str(row.channel),
+                    "created_at": row.created_at.isoformat() if pd.notna(row.created_at) else None,
+                    "rating": None if pd.isna(row.rating) else int(row.rating),
+                    "severity": str(row.severity) if pd.notna(row.severity) else "low",
+                    "actionable": int(row.actionable) if pd.notna(row.actionable) else 0,
+                    "located_by": "store_id" if row.store_src == "store_id" else "text",
+                    "issue_type_id": str(row.issue_type_id),
+                    "issue_type": quote_info.get("issue_type", str(row.issue_type_id)),
+                    "text": text,
+                    "text_redacted": redacted,
+                }
+            )
+            if len(quotes) >= 4:
+                break
+
+        emerging: list[dict[str, Any]] = []
+        for flag in store_flags.get(week_day, []):
+            entry = dict(flag)
+            evidence = entry.get("evidence_feedback_ids")
+            if isinstance(evidence, str):
+                entry["evidence_feedback_ids"] = evidence.split(";") if evidence else []
+            flag_info = taxonomy.get(str(entry.get("issue_type_id")), {})
+            entry["issue_type"] = flag_info.get("issue_type", entry.get("issue_type_id", ""))
+            entry["owner_function"] = flag_info.get("owner_function", "")
+            emerging.append(entry)
+
+        weeks[week_day] = {
+            "week_index": int(meta.get("week_index", 0)),
+            "week_start": week_day,
+            "week_end": end.date().isoformat(),
+            "week_label": _week_label(start, end),
+            "volume": int(len(group)),
+            "actionable_count": int((group["actionable"] == 1).sum()),
+            "severity_mix": severity_mix,
+            "issues": issues,
+            "emerging": emerging,
+            "quotes": quotes,
+        }
+
+    total_volume = int(len(rows))
+    total_actionable = int((rows["actionable"] == 1).sum())
+    weeks_active = len(weeks)
+    return {
+        **info,
+        "totals": {
+            "volume": total_volume,
+            "actionable_count": total_actionable,
+            "weeks_active": weeks_active,
+            "flags": sum(len(items) for items in store_flags.values()),
+            "avg_weekly_volume": round(total_volume / weeks_active, 1) if weeks_active else 0.0,
+        },
+        "weeks": weeks,
+    }
 
 
 @app.get("/api/brief/{region}/latest")

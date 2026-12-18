@@ -5,6 +5,7 @@ export type NavKey =
   | "unlocated-feedback"
   | "departments"
   | "stores"
+  | "store-search"
   | "watchlist"
   | "action-center";
 
@@ -21,6 +22,7 @@ export const NAV_ITEMS: NavItem[] = [
   { key: "unlocated-feedback", label: "Unlocated Feedback", href: "/unlocated-feedback" },
   { key: "departments", label: "Departments", href: "/departments" },
   { key: "stores", label: "Stores", href: "/stores" },
+  { key: "store-search", label: "Store Search", href: "/store-search" },
   { key: "watchlist", label: "Emerging Issue Detection", href: "/watchlist" },
   { key: "action-center", label: "Action Center", href: "/action-center" },
 ];
@@ -49,6 +51,10 @@ export function feedbackForIssue(
 
 export function navItemForPath(pathname: string): NavItem {
   const normalized = pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
+  // The store detail route is part of the Store Search section.
+  if (normalized === "/store-search" || normalized.startsWith("/store/")) {
+    return NAV_ITEMS.find((item) => item.key === "store-search") ?? NAV_ITEMS[0];
+  }
   return (
     NAV_ITEMS.find((item) =>
       item.href === "/" ? normalized === "/" : normalized === item.href || normalized.startsWith(`${item.href}/`)

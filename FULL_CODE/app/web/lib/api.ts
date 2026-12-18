@@ -1,4 +1,4 @@
-import type { Brief, FeedbackListRow, FeedbackRow, FlagRow, Meta, Summary } from "./types";
+import type { Brief, FeedbackListRow, FeedbackRow, FlagRow, Meta, StoreDetail, StoreInfo, Summary } from "./types";
 
 export const API_BASE = process.env.NEXT_PUBLIC_API_BASE || "http://127.0.0.1:8000";
 
@@ -22,6 +22,9 @@ export const api = {
     get<{ count: number; flags: FlagRow[] }>(
       `/api/flags${region ? `?region=${encodeURIComponent(region)}` : ""}`
     ),
+  stores: () => get<{ count: number; stores: StoreInfo[] }>("/api/stores"),
+  storeDetail: (storeId: string) =>
+    get<StoreDetail>(`/api/stores/${encodeURIComponent(storeId)}`),
   feedbackRow: (id: string) => get<FeedbackRow>(`/api/feedback/${encodeURIComponent(id)}`),
   feedbackList: (params: {
     region?: string;

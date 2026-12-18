@@ -99,6 +99,57 @@ if regions and meta.get("weeks"):
     expect_status("/api/feedback?week=1999-01-04", 404)
     expect_status("/api/feedback?located_by=bogus", 422)
 
+# Store directory + per-store detail pages.
+stores_body = get("/api/stores")
+store_rows = stores_body.get("stores", [])
+if stores_body.get("count") != len(store_rows) or len(store_rows) != meta["counts"]["stores"]:
+    ok = False
+    print("    /api/stores count does not match meta.counts.stores")
+if len({s["store_id"] for s in store_rows}) != len(store_rows):
+    ok = False
+    print("    /api/stores contains duplicate store ids")
+if any(not s.get("store_id") or not s.get("store_name") or s.get("region") not in regions for s in store_rows):
+    ok = False
+    print("    /api/stores returned an incomplete store row or an unknown region")
+
+for sample in [store_rows[0], store_rows[len(store_rows) // 2], store_rows[-1]]:
+    detail = get(f"/api/stores/{sample['store_id']}")
+    for key in ("store_name", "city", "state", "region", "format"):
+        if detail.get(key) != sample.get(key):
+            ok = False
+            print(f"    /api/stores/{sample['store_id']} {key} differs from the directory row")
+    totals = detail.get("totals", {})
+    weeks = detail.get("weeks", {})
+    if totals.get("volume") != sum(w.get("volume", 0) for w in weeks.values()):
+        ok = False
+        print("    store totals.volume is not the sum of its weekly volumes")
+    if totals.get("actionable_count") != sum(w.get("actionable_count", 0) for w in weeks.values()):
+        ok = False
+        print("    store totals.actionable_count is not the sum of its weekly actionable counts")
+    if totals.get("weeks_active") != len(weeks):
+        ok = False
+        print("    store totals.weeks_active does not match the weekly breakdown")
+    if totals.get("flags") != sum(len(w.get("emerging", [])) for w in weeks.values()):
+        ok = False
+        print("    store totals.flags is not the sum of its weekly emerging flags")
+    for week_key, week in weeks.items():
+        if week.get("week_start") != week_key:
+            ok = False
+            print(f"    store week key {week_key} does not match week_start {week.get('week_start')}")
+        if week.get("volume") != sum(week.get("severity_mix", {}).values()):
+            ok = False
+            print(f"    store week {week_key} volume is not its severity mix sum")
+        if any(i.get("count", 0) > week.get("volume", 0) for i in week.get("issues", [])):
+            ok = False
+            print(f"    store week {week_key} lists an issue count above the week's volume")
+        quote = (week.get("quotes") or [None])[0]
+        if quote:
+            qrow = client.get(f"/api/feedback/{quote['feedback_id']}")
+            if qrow.status_code != 200 or qrow.json().get("feedback_id") != quote["feedback_id"]:
+                ok = False
+                print(f"    store quote {quote['feedback_id']} does not resolve via /api/feedback")
+expect_status("/api/stores/__not_a_store__", 404)
+
 # Health must fail closed when an artefact is missing.
 saved_briefs = api_main.BRIEFS
 try:

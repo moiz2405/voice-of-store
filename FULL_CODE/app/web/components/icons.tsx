@@ -176,3 +176,12 @@ export function MenuIcon({ size = 16 }: P) {
     </svg>
   );
 }
+
+export function StoreSearchIcon({ size = 16 }: P) {
+  return (
+    <svg {...base(size)}>
+      <circle cx="7" cy="7" r="4" />
+      <path d="M10 10l3.5 3.5" />
+    </svg>
+  );
+}

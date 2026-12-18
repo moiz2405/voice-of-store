@@ -15,6 +15,7 @@ import {
   IssuesIcon,
   MapPinIcon,
   OverviewIcon,
+  StoreSearchIcon,
   StoresIcon,
   WatchlistIcon,
 } from "./icons";
@@ -26,6 +27,7 @@ const NAV_ICONS: Record<NavKey, (props: { size?: number }) => ReactElement> = {
   "unlocated-feedback": MapPinIcon,
   departments: DepartmentsIcon,
   stores: StoresIcon,
+  "store-search": StoreSearchIcon,
   watchlist: WatchlistIcon,
   "action-center": ActionIcon,
 };

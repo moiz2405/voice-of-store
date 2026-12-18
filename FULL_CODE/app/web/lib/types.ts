@@ -171,6 +171,66 @@ export type FeedbackListRow = {
   actionable: number;
 };
 
+/** One store in the store directory (`store_master.csv`). */
+export type StoreInfo = {
+  store_id: string;
+  store_name: string;
+  city: string;
+  state: string;
+  region: string;
+  format: string;
+  size_sqft: number | null;
+  avg_weekly_footfall: number | null;
+  opened_date: string | null;
+};
+
+export type StoreWeekIssue = {
+  issue_type_id: string;
+  issue_type: string;
+  owner_function: string;
+  count: number;
+  actionable_count: number;
+  severity: Severity;
+};
+
+export type StoreWeekQuote = {
+  feedback_id: string;
+  channel: string;
+  created_at: string | null;
+  rating: number | null;
+  severity: Severity;
+  actionable: number;
+  located_by: "store_id" | "text";
+  issue_type_id: string;
+  issue_type: string;
+  text: string;
+  text_redacted: boolean;
+};
+
+export type StoreWeek = {
+  week_index: number;
+  week_start: string;
+  week_end: string;
+  week_label: string;
+  volume: number;
+  actionable_count: number;
+  severity_mix: Record<Severity, number>;
+  issues: StoreWeekIssue[];
+  emerging: FlagRow[];
+  quotes: StoreWeekQuote[];
+};
+
+export type StoreDetail = StoreInfo & {
+  totals: {
+    volume: number;
+    actionable_count: number;
+    weeks_active: number;
+    flags: number;
+    avg_weekly_volume: number;
+  };
+  weeks: Record<string, StoreWeek>;
+};
+
 export type Summary = {
   primary_score: number;
   model?: {
