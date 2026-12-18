@@ -3,6 +3,7 @@
 import { useDashboard } from "@/components/DashboardContext";
 import { WatchList } from "@/components/WatchList";
 import { Info } from "@/components/icons";
+import { IssueLink } from "@/components/IssueLink";
 import { flagContextParts, weekLabel } from "@/lib/format";
 import { storeNameLookup } from "@/lib/views";
 
@@ -28,15 +29,15 @@ export function WatchlistPage() {
       <section className="lede">
         <div>
           <h2>
-            Watchlist <span>· {brief.region}</span>
+            Emerging Issue Detection <span>· {brief.region}</span>
           </h2>
           <p>
             {brief.week_label} · {emerging.length === 0 ? "clear this week" : `${emerging.length} active this week`} ·{" "}
             {flagsReady
               ? `${flags.length} flag${flags.length === 1 ? "" : "s"} this season`
               : d.flagsStatus === "error"
-                ? "watchlist flags unavailable"
-                : "loading watchlist flags…"}
+                ? "emerging issue flags unavailable"
+                : "loading emerging issue flags…"}
           </p>
         </div>
       </section>
@@ -45,7 +46,7 @@ export function WatchlistPage() {
         <div className="col-main">
           {d.flagsStatus === "error" && (
             <section className="notice" style={{ marginBottom: 18, padding: "18px 20px" }}>
-              <h3>Could not load watchlist flags</h3>
+              <h3>Could not load emerging issue flags</h3>
               <p>{d.flagsError ?? "The flag ledger is unavailable right now."}</p>
               <div className="modal-actions" style={{ justifyContent: "flex-start", marginTop: 12 }}>
                 <button type="button" className="btn btn-primary" onClick={d.retryFlags}>
@@ -74,7 +75,7 @@ export function WatchlistPage() {
                 <span className="ok">
                   <Info />
                 </span>
-                Loading this season&apos;s watchlist flags…
+                Loading this season&apos;s emerging issue flags…
               </p>
             ) : d.flagsStatus === "error" ? (
               <p className="side-empty">
@@ -88,7 +89,7 @@ export function WatchlistPage() {
                 <span className="ok">
                   <Info />
                 </span>
-                No watchlist flags were recorded for {brief.region} this season.
+                No emerging issue flags were recorded for {brief.region} this season.
               </p>
             ) : (
               <ul className="ledger-list">
@@ -116,7 +117,15 @@ export function WatchlistPage() {
                       </div>
                       <div className="ledger-main">
                         <b>
-                          <span className="flag-pill">Flag</span> {flag.issue_type ?? flag.issue_type_id}
+                          <span className="flag-pill">Flag</span>{" "}
+                          <IssueLink
+                            issueTypeId={flag.issue_type_id}
+                            region={d.region}
+                            week={flag.as_of_week_start}
+                            title={`Open feedback for ${flag.issue_type ?? flag.issue_type_id}`}
+                          >
+                            {flag.issue_type ?? flag.issue_type_id}
+                          </IssueLink>
                         </b>
                         <span className="ledger-store">
                           {flag.store_name ?? storeNames[flag.store_id] ?? flag.store_id}
@@ -173,7 +182,7 @@ export function WatchlistPage() {
             <table className="mini">
               <tbody>
                 <tr>
-                  <td>Watchlist flags</td>
+                  <td>Emerging issue flags</td>
                   <td className="num">{flagsReady ? flags.length : "—"}</td>
                 </tr>
                 <tr>

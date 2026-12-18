@@ -162,7 +162,7 @@ function AppShellInner({ children }: { children: ReactNode }) {
         setFlagsEntry(region, {
           status: "error",
           flags: [],
-          error: (e as Error).message || "Could not load watchlist flags",
+          error: (e as Error).message || "Could not load emerging issue flags",
         });
       });
     return () => {
@@ -228,7 +228,7 @@ function AppShellInner({ children }: { children: ReactNode }) {
   const flags = flagsEntry?.flags ?? [];
   const flagsStatus: FlagsStatus = flagsEntry?.status ?? "loading";
   const flagsError =
-    flagsStatus === "error" ? (flagsEntry?.error ?? "Could not load watchlist flags") : null;
+    flagsStatus === "error" ? (flagsEntry?.error ?? "Could not load emerging issue flags") : null;
 
   const flagsByWeek = useMemo(() => {
     const map: Record<string, number> = {};

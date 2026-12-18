@@ -5,6 +5,7 @@ import { formatChannel, historyLabels, shortStoreName } from "@/lib/views";
 import { Sparkline } from "./Sparkline";
 import { ActionableBadge } from "./ActionableBadge";
 import { ArrowUpRight } from "./icons";
+import { IssueLink } from "./IssueLink";
 
 const TREND_WORD = { up: "rising", down: "easing", flat: "steady" } as const;
 
@@ -35,7 +36,11 @@ export function PriorityHero({
         <span>{issue.owner_function}</span>
       </div>
 
-      <h2>{issue.issue_type}</h2>
+      <h2>
+        <IssueLink issueTypeId={issue.issue_type_id} title={`Open feedback for ${issue.issue_type}`}>
+          {issue.issue_type}
+        </IssueLink>
+      </h2>
 
       <div className="hero-facts">
         <div className="fact">

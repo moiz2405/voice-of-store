@@ -254,7 +254,7 @@ export function Topbar({ onOpenMobile }: { onOpenMobile: () => void }) {
                   <li key={limit}>{limit}</li>
                 ))}
                 <li>
-                  IT05 (staff welfare) is excluded from ranking, routing and watchlisting; staff-note quotes have
+                  IT05 (staff welfare) is excluded from ranking, routing and emerging-issue detection; staff-note quotes have
                   role, shift and counter details redacted.
                 </li>
               </ul>

@@ -4,6 +4,7 @@ import { useDashboard } from "@/components/DashboardContext";
 import { TeamBar } from "@/components/TeamBar";
 import { NextSteps } from "@/components/NextSteps";
 import { ArrowUpRight } from "@/components/icons";
+import { IssueLink } from "@/components/IssueLink";
 import { buildDepartments } from "@/lib/views";
 
 export function DepartmentsPage() {
@@ -57,13 +58,27 @@ export function DepartmentsPage() {
                     ) : (
                       <div className="dept-issues">
                         {dept.issues.map((issue) => (
-                          <button
+                          <div
                             key={issue.issue_type_id}
-                            type="button"
                             className="dept-issue"
+                            role="button"
+                            tabIndex={0}
                             onClick={() => d.openDetail(issue)}
+                            onKeyDown={(e) => {
+                              if (e.target !== e.currentTarget) return;
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                d.openDetail(issue);
+                              }
+                            }}
                           >
-                            <span className="dept-issue-title">{issue.issue_type}</span>
+                            <IssueLink
+                              className="dept-issue-title"
+                              issueTypeId={issue.issue_type_id}
+                              title={`Open feedback for ${issue.issue_type}`}
+                            >
+                              {issue.issue_type}
+                            </IssueLink>
                             <span className="dept-issue-meta">
                               <span className={`sev ${issue.severity}`}>{issue.severity}</span>
                               {issue.count} report{issue.count === 1 ? "" : "s"} · {issue.actionable_count ?? 0}{" "}
@@ -72,7 +87,7 @@ export function DepartmentsPage() {
                             <span className="dept-issue-go">
                               <ArrowUpRight />
                             </span>
-                          </button>
+                          </div>
                         ))}
                       </div>
                     )}
@@ -80,7 +95,7 @@ export function DepartmentsPage() {
 
                   <div className="dept-side-info">
                     <div>
-                      <span className="k">Watchlist flags</span>
+                      <span className="k">Emerging issue flags</span>
                       <b>{dept.emerging.length}</b>
                     </div>
                     <div>
@@ -92,15 +107,19 @@ export function DepartmentsPage() {
 
                 {dept.emerging.length > 0 && (
                   <p className="dept-alert">
-                    <span className="watch-pill">Watchlist</span>
-                    {dept.emerging
-                      .map(
-                        (flag) =>
-                          `${flag.store_name} — ${flag.issue_type}${
-                            flag.lift !== undefined ? ` (${flag.lift.toFixed(1)}× chain share)` : ""
-                          }`
-                      )
-                      .join("; ")}
+                    <span className="watch-pill">Emerging issue</span>
+                    <span>
+                      {dept.emerging.map((flag, index) => (
+                        <span key={`${flag.store_id}-${flag.issue_type_id}`}>
+                          {index > 0 ? "; " : ""}
+                          {flag.store_name} —{" "}
+                          <IssueLink issueTypeId={flag.issue_type_id} title={`Open feedback for ${flag.issue_type}`}>
+                            {flag.issue_type}
+                          </IssueLink>
+                          {flag.lift !== undefined ? ` (${flag.lift.toFixed(1)}× chain share)` : ""}
+                        </span>
+                      ))}
+                    </span>
                   </p>
                 )}
               </article>

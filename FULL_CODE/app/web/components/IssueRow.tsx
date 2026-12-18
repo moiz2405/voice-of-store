@@ -5,6 +5,7 @@ import { historyLabels } from "@/lib/views";
 import { Sparkline } from "./Sparkline";
 import { ActionableBadge } from "./ActionableBadge";
 import { ChevronRight } from "./icons";
+import { IssueLink } from "./IssueLink";
 
 /** Rows 2..5 of the queue: one line of facts each, details on click. */
 export function IssueRow({
@@ -38,7 +39,9 @@ export function IssueRow({
       <span className="row-rank">{String(rank).padStart(2, "0")}</span>
 
       <span className="row-main">
-        <span className="row-title">{issue.issue_type}</span>
+        <IssueLink className="row-title" issueTypeId={issue.issue_type_id} title={`Open feedback for ${issue.issue_type}`}>
+          {issue.issue_type}
+        </IssueLink>
         <span className="row-meta">
           <i className={`dot-sev ${issue.severity}`} />
           {issue.owner_function}

@@ -4,6 +4,7 @@ import type { FeedbackRow } from "@/lib/types";
 import { sourceTimestamp } from "@/lib/format";
 import { formatChannel } from "@/lib/views";
 import { Close } from "./icons";
+import { IssueLink } from "./IssueLink";
 
 export function FeedbackModal({ row, onClose }: { row: FeedbackRow | null; onClose: () => void }) {
   if (!row) return null;
@@ -26,7 +27,17 @@ export function FeedbackModal({ row, onClose }: { row: FeedbackRow | null; onClo
             <>
               <dt>Issue type</dt>
               <dd>
-                {row.issue_type}{" "}
+                {row.issue_type_id ? (
+                  <IssueLink
+                    issueTypeId={row.issue_type_id}
+                    title={`Open feedback for ${row.issue_type}`}
+                    onNavigate={onClose}
+                  >
+                    {row.issue_type}
+                  </IssueLink>
+                ) : (
+                  row.issue_type
+                )}{" "}
                 {row.issue_type_id && <span className="mono">({row.issue_type_id})</span>}
               </dd>
               <dt>Severity</dt>

@@ -334,7 +334,7 @@ export function WeekRail({
                     role="option"
                     aria-selected={selected}
                     aria-label={`Week ${w.week_index}, ${weekLabel(w.week_start, w.week_end)}${
-                      flags ? `, ${flags} watchlist ${flags === 1 ? "flag" : "flags"}` : ""
+                      flags ? `, ${flags} emerging issue ${flags === 1 ? "flag" : "flags"}` : ""
                     }`}
                     tabIndex={-1}
                     className={`wr-cell${selected ? " is-active" : ""}`}
@@ -346,7 +346,7 @@ export function WeekRail({
                     {flags > 0 && (
                       <span
                         className="wr-flag"
-                        title={`${flags} watchlist ${flags === 1 ? "flag" : "flags"}`}
+                        title={`${flags} emerging issue ${flags === 1 ? "flag" : "flags"}`}
                         aria-hidden="true"
                       />
                     )}
@@ -368,10 +368,10 @@ export function WeekRail({
         </span>
         <span className="weekrail-season" title={flagsError ?? undefined}>
           {flagsStatus === "loading" ? (
-            "Loading watchlist…"
+            "Loading emerging issues…"
           ) : flagsStatus === "error" ? (
             <>
-              Watchlist unavailable
+              Emerging issues unavailable
               <button type="button" className="weekrail-retry" onClick={onRetryFlags}>
                 Retry
               </button>
@@ -379,8 +379,8 @@ export function WeekRail({
           ) : (
             <>
               {activeFlags > 0
-                ? `${activeFlags} watchlist ${activeFlags === 1 ? "flag" : "flags"} this week`
-                : "Watchlist clear this week"}
+                ? `${activeFlags} emerging issue ${activeFlags === 1 ? "flag" : "flags"} this week`
+                : "No emerging issues this week"}
               <span className="sep">·</span>
               {totalFlags} this season
             </>

@@ -696,8 +696,13 @@ button:focus-visible, select:focus-visible, summary:focus-visible, [tabindex]:fo
   font-size: 13.5px;
   font-weight: 550;
   letter-spacing: -0.005em;
-  white-space: nowrap;
+  white-space: normal;
+  line-height: 1.25;
   transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+}
+
+.side-label {
+  min-width: 0;
 }
 
 .side-link:hover {
@@ -1434,11 +1439,43 @@ button:focus-visible, select:focus-visible, summary:focus-visible, [tabindex]:fo
 }
 
 /* ---------- feedback page ---------- */
+.filter-stack {
+  display: grid;
+  gap: 10px;
+  margin: 4px 0 20px;
+}
+
 .filter-row {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
   margin: 4px 0 20px;
+}
+
+.filter-stack .filter-row {
+  margin: 0;
+}
+
+.filter-label {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--faint);
+  margin-right: 2px;
+}
+
+.dept-group {
+  margin-bottom: 8px;
+}
+
+.dept-group-head {
+  margin-top: 18px;
+}
+
+.dept-group-head h3 {
+  font-size: 19px;
 }
 
 .filter-chip {
@@ -2476,3 +2513,26 @@ button:focus-visible, select:focus-visible, summary:focus-visible, [tabindex]:fo
 }
 .action-top { flex-wrap: wrap; }
 .hero-eyebrow { flex-wrap: wrap; }
+
+/* ---------- issue titles link to the feedback view ---------- */
+:where(.issue-link) {
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+.issue-link:hover {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.issue-link:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+a.filter-chip {
+  text-decoration: none;
+}
+.filter-chip.issue-chip {
+  text-transform: none;
+}

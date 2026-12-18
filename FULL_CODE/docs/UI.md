@@ -28,7 +28,7 @@ main      ┌ FIX FIRST · HIGH · SUPPLY CHAIN ──────────�
           ┌ 03  Billing error at counter                 〰   14  › ┐
           ┌ 04  Refund / return not processed            〰   13  › ┐
           ┌ 05  Long checkout queue                      〰   13  › ┐
-rail      Watchlist  →  Where it lands  →  What happens next
+rail      Emerging Issue Detection  →  Where it lands  →  What happens next
 footer    provenance · Method & limits
 ```
 
@@ -69,7 +69,7 @@ for all figures. Radius 14–16 px, one soft shadow, one lift on hover.
 
 ## Print
 
-The same page becomes the one-page regional brief: hero, four priorities, watchlist, workload, escalation — without
+The same page becomes the one-page regional brief: hero, four priorities, emerging issue detection, workload, escalation — without
 chrome, interactive affordances or evidence chips.
 
 ## Anti-slop rules

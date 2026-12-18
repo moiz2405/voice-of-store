@@ -66,7 +66,9 @@ function OverviewWeek({ brief, meta, onOpenDetail, onOpenQuote }: WeekProps) {
           <p>
             {brief.volume.toLocaleString()} reports this week ·{" "}
             {(brief.actionable_count ?? routed).toLocaleString()} actionable need an owner ·{" "}
-            {emerging.length === 0 ? "watchlist clear" : `${emerging.length} on the watchlist`}
+            {emerging.length === 0
+              ? "no emerging issues"
+              : `${emerging.length} emerging issue${emerging.length === 1 ? "" : "s"} flagged`}
           </p>
         </div>
       </section>
@@ -84,7 +86,13 @@ function OverviewWeek({ brief, meta, onOpenDetail, onOpenQuote }: WeekProps) {
             All issues <ArrowUpRight />
           </Link>
         </div>
-        <IssueFan issues={issues} weekIndex={brief.week_index} onOpenDetail={onOpenDetail} />
+        <IssueFan
+          issues={issues}
+          weekIndex={brief.week_index}
+          onOpenDetail={onOpenDetail}
+          region={brief.region}
+          week={brief.week_start}
+        />
       </section>
 
       <div className="content overview-analytics">

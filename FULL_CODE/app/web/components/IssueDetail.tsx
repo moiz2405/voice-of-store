@@ -5,6 +5,7 @@ import { SEVERITY_LABEL, SEVERITY_ORDER, formatChannel, historyLabels, shortStor
 import { Sparkline } from "./Sparkline";
 import { ActionableBadge } from "./ActionableBadge";
 import { Close } from "./icons";
+import { IssueLink } from "./IssueLink";
 
 export function IssueDetail({
   issue,
@@ -26,7 +27,15 @@ export function IssueDetail({
       <div className="modal wide" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={issue.issue_type}>
         <div className="modal-head">
           <div>
-            <h3>{issue.issue_type}</h3>
+            <h3>
+              <IssueLink
+                issueTypeId={issue.issue_type_id}
+                title={`Open feedback for ${issue.issue_type}`}
+                onNavigate={onClose}
+              >
+                {issue.issue_type}
+              </IssueLink>
+            </h3>
             <p className="sub">
               {issue.owner_function} · <span className="mono">{issue.issue_type_id}</span> · policy floor{" "}
               {issue.policy_floor}

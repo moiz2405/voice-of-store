@@ -4,6 +4,7 @@ import type { Issue } from "@/lib/types";
 import { Sparkline } from "./Sparkline";
 import { ActionableBadge } from "./ActionableBadge";
 import { ArrowUpRight, Info } from "./icons";
+import { IssueLink } from "./IssueLink";
 import { historyLabels, shortStoreName } from "@/lib/views";
 
 const TREND_WORD = { up: "rising", down: "easing", flat: "steady" } as const;
@@ -12,10 +13,12 @@ type Props = {
   issues: Issue[];
   weekIndex: number;
   onOpenDetail: (issue: Issue) => void;
+  region?: string;
+  week?: string;
 };
 
 /** The top five issues, laid out as an overlapping hand of cards. */
-export function IssueFan({ issues, weekIndex, onOpenDetail }: Props) {
+export function IssueFan({ issues, weekIndex, onOpenDetail, region, week }: Props) {
   if (issues.length === 0) {
     return (
       <div className="empty-state">
@@ -35,12 +38,20 @@ export function IssueFan({ issues, weekIndex, onOpenDetail }: Props) {
         const topStore = issue.affected_stores?.[0];
 
         return (
-          <button
+          <article
             key={issue.issue_type_id}
-            type="button"
             className={`fan-card sev-${issue.severity}`}
+            role="button"
+            tabIndex={0}
             aria-label={`Rank ${i + 1}: ${issue.issue_type}, ${issue.severity}, ${issue.count} reports, ${issue.actionable_count ?? 0} actionable`}
             onClick={() => onOpenDetail(issue)}
+            onKeyDown={(e) => {
+              if (e.target !== e.currentTarget) return;
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onOpenDetail(issue);
+              }
+            }}
           >
             <span className="fan-top">
               <span className="fan-rank">{String(i + 1).padStart(2, "0")}</span>
@@ -50,7 +61,15 @@ export function IssueFan({ issues, weekIndex, onOpenDetail }: Props) {
               </span>
             </span>
 
-            <span className="fan-title">{issue.issue_type}</span>
+            <IssueLink
+              className="fan-title"
+              issueTypeId={issue.issue_type_id}
+              region={region}
+              week={week}
+              title={`Open feedback for ${issue.issue_type}`}
+            >
+              {issue.issue_type}
+            </IssueLink>
             <span className="fan-owner">{issue.owner_function}</span>
 
             <span className="fan-metric">
@@ -83,7 +102,7 @@ export function IssueFan({ issues, weekIndex, onOpenDetail }: Props) {
                 Evidence <ArrowUpRight />
               </span>
             </span>
-          </button>
+          </article>
         );
       })}
     </div>

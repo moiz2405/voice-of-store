@@ -3,11 +3,12 @@
 import type { Emerging } from "@/lib/types";
 import { flagContextParts } from "@/lib/format";
 import { Check } from "./icons";
+import { IssueLink } from "./IssueLink";
 
 export function WatchList({
   emerging,
   onOpenQuote,
-  title = "Watchlist",
+  title = "Emerging Issue Detection",
 }: {
   emerging: Emerging[];
   onOpenQuote: (id: string) => void;
@@ -33,7 +34,11 @@ export function WatchList({
           return (
             <div className="watch-item" key={`${e.store_id}-${e.issue_type_id}`}>
               <div className="watch-top">
-                <h4>{e.issue_type}</h4>
+                <h4>
+                  <IssueLink issueTypeId={e.issue_type_id} title={`Open feedback for ${e.issue_type}`}>
+                    {e.issue_type}
+                  </IssueLink>
+                </h4>
                 <span className="watch-flag-meta">
                   <span className="flag-pill">Flag</span>
                   <span className="conf">{(e.confidence * 100).toFixed(0)}%</span>

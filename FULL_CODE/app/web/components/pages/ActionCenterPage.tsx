@@ -5,6 +5,7 @@ import { WatchList } from "@/components/WatchList";
 import { ActionableBadge } from "@/components/ActionableBadge";
 import { NextSteps } from "@/components/NextSteps";
 import { ArrowUpRight, ChevronRight, Info } from "@/components/icons";
+import { IssueLink } from "@/components/IssueLink";
 import { actionForSeverity } from "@/lib/rules";
 
 export function ActionCenterPage() {
@@ -38,7 +39,9 @@ export function ActionCenterPage() {
           <p>
             {brief.week_label} · {immediate.length} urgent issue{immediate.length === 1 ? "" : "s"} to escalate ·{" "}
             {routed.toLocaleString()} actionable records need an owner ·{" "}
-            {emerging.length === 0 ? "watchlist clear" : `${emerging.length} on the watchlist`}
+            {emerging.length === 0
+              ? "no emerging issues"
+              : `${emerging.length} emerging issue${emerging.length === 1 ? "" : "s"} flagged`}
           </p>
         </div>
       </section>
@@ -67,7 +70,11 @@ export function ActionCenterPage() {
                     <span className="action-owner">{issue.owner_function}</span>
                     <span className="action-rank">#{String(rank).padStart(2, "0")}</span>
                   </div>
-                  <h3>{issue.issue_type}</h3>
+                  <h3>
+                    <IssueLink issueTypeId={issue.issue_type_id} title={`Open feedback for ${issue.issue_type}`}>
+                      {issue.issue_type}
+                    </IssueLink>
+                  </h3>
                   <p className="action-directive">
                     <span className="action-directive-label">Do next</span>
                     {directive || "Follow the escalation policy for this severity."}
@@ -126,7 +133,9 @@ export function ActionCenterPage() {
                     <span className="action-row-main">
                       <span className="action-row-title">
                         <i className={`dot-sev ${issue.severity}`} />
-                        {issue.issue_type}
+                        <IssueLink issueTypeId={issue.issue_type_id} title={`Open feedback for ${issue.issue_type}`}>
+                          {issue.issue_type}
+                        </IssueLink>
                       </span>
                       <span className="action-row-meta">
                         {issue.owner_function} · {issue.actionable_count ?? 0} actionable ·{" "}

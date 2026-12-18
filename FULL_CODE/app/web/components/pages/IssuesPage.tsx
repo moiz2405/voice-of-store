@@ -120,7 +120,7 @@ export function IssuesPage() {
                 <span className="side-count">{storeIds.size}</span>
               </div>
               <p className="side-copy">
-                Stores cited across this week&apos;s top issues, plus any store-level watchlist flags.
+                Stores cited across this week&apos;s top issues, plus any store-level emerging-issue flags.
               </p>
               <Link
                 href={withContext("/stores", brief.region, brief.week_start)}

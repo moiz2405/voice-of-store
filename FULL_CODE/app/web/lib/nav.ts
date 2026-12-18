@@ -19,7 +19,7 @@ export const NAV_ITEMS: NavItem[] = [
   { key: "feedback", label: "Feedback", href: "/feedback" },
   { key: "departments", label: "Departments", href: "/departments" },
   { key: "stores", label: "Stores", href: "/stores" },
-  { key: "watchlist", label: "Watchlist", href: "/watchlist" },
+  { key: "watchlist", label: "Emerging Issue Detection", href: "/watchlist" },
   { key: "action-center", label: "Action Center", href: "/action-center" },
 ];
 
@@ -28,6 +28,16 @@ export function withContext(href: string, region: string, week: string): string 
   if (!region || !week) return href;
   const params = new URLSearchParams({ region, week });
   return `${href}?${params.toString()}`;
+}
+
+/** Link to the feedback page filtered to one issue type, keeping region/week context. */
+export function feedbackForIssue(issueTypeId: string, region: string, week: string): string {
+  const params = new URLSearchParams();
+  if (region) params.set("region", region);
+  if (week) params.set("week", week);
+  if (issueTypeId) params.set("issue", issueTypeId);
+  const query = params.toString();
+  return query ? `/feedback?${query}` : "/feedback";
 }
 
 export function navItemForPath(pathname: string): NavItem {

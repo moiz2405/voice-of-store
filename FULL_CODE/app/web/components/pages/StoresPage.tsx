@@ -2,6 +2,7 @@
 
 import { useDashboard } from "@/components/DashboardContext";
 import { Info } from "@/components/icons";
+import { IssueLink } from "@/components/IssueLink";
 import { flagContextParts } from "@/lib/format";
 import { aggregateStores } from "@/lib/views";
 
@@ -11,7 +12,7 @@ export function StoresPage() {
   const brief = d.brief;
   const stores = aggregateStores(brief, d.weeksData);
   const namedInIssues = stores.filter((store) => store.issues.length > 0).length;
-  const onWatch = stores.filter((store) => store.emerging.length > 0).length;
+  const withEmerging = stores.filter((store) => store.emerging.length > 0).length;
 
   return (
     <div className="page">
@@ -22,7 +23,7 @@ export function StoresPage() {
           </h2>
           <p>
             {brief.week_label} · {namedInIssues} store{namedInIssues === 1 ? "" : "s"} named in the top issues ·{" "}
-            {onWatch} on the watchlist
+            {withEmerging} with emerging issue{withEmerging === 1 ? "" : "s"}
           </p>
         </div>
       </section>
@@ -32,7 +33,7 @@ export function StoresPage() {
           <span className="ico">
             <Info />
           </span>
-          <p>No stores were named in this week&apos;s top issues and the watchlist is clear.</p>
+          <p>No stores were named in this week&apos;s top issues and no emerging issues are flagged.</p>
         </div>
       ) : (
         <>
@@ -70,8 +71,12 @@ export function StoresPage() {
                   return (
                     <div className="store-watch" key={`${flag.issue_type_id}-${flag.store_id}`}>
                       <div className="store-watch-head">
-                        <span className="watch-pill">Watchlist</span>
-                        <b>{flag.issue_type}</b>
+                        <span className="watch-pill">Emerging issue</span>
+                        <b>
+                          <IssueLink issueTypeId={flag.issue_type_id} title={`Open feedback for ${flag.issue_type}`}>
+                            {flag.issue_type}
+                          </IssueLink>
+                        </b>
                         <span className="conf">{(flag.confidence * 100).toFixed(0)}%</span>
                       </div>
                       <p className="watch-where">{flag.owner_function}</p>
@@ -111,20 +116,34 @@ export function StoresPage() {
                 {store.issues.length > 0 && (
                   <div className="store-issues">
                     {store.issues.map(({ issue, count }) => (
-                      <button
+                      <div
                         key={issue.issue_type_id}
-                        type="button"
                         className="store-issue"
+                        role="button"
+                        tabIndex={0}
                         onClick={() => d.openDetail(issue)}
+                        onKeyDown={(e) => {
+                          if (e.target !== e.currentTarget) return;
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            d.openDetail(issue);
+                          }
+                        }}
                         title={`Open ${issue.issue_type}`}
                       >
                         <i className={`dot-sev ${issue.severity}`} />
-                        <span className="store-issue-name">{issue.issue_type}</span>
+                        <IssueLink
+                          className="store-issue-name"
+                          issueTypeId={issue.issue_type_id}
+                          title={`Open feedback for ${issue.issue_type}`}
+                        >
+                          {issue.issue_type}
+                        </IssueLink>
                         <span className="store-issue-actionable" title={`${issue.actionable_count ?? 0} actionable reports for this issue`}>
                           {issue.actionable_count ?? 0} actionable
                         </span>
                         <b>{count}</b>
-                      </button>
+                      </div>
                     ))}
                   </div>
                 )}
@@ -132,7 +151,7 @@ export function StoresPage() {
             ))}
           </div>
           <p className="page-caveat">
-            Report counts cover stores named in the top-5 issues for {brief.region}, week {brief.week_index}; watchlist
+            Report counts cover stores named in the top-5 issues for {brief.region}, week {brief.week_index}; emerging-issue
             flags come from the emerging-issue detector for the same week.
           </p>
         </>

@@ -58,7 +58,7 @@ export type StoreAggregate = {
   emerging: Emerging[];
 };
 
-/** Aggregate the stores named in this week's top issues and watchlist. */
+/** Aggregate the stores named in this week's top issues and emerging-issue flags. */
 export function aggregateStores(brief: Brief, weeksData?: Record<string, Brief>): StoreAggregate[] {
   const map = new Map<string, StoreAggregate>();
 
