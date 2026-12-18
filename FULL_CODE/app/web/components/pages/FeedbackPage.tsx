@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useDashboard } from "@/components/DashboardContext";
 import { ArrowUpRight, Info } from "@/components/icons";
 import { IssueLink } from "@/components/IssueLink";
+import { PillFilterNav } from "@/components/PillFilterNav";
 import { api } from "@/lib/api";
 import { feedbackForIssue, withContext } from "@/lib/nav";
 import type { Severity } from "@/lib/types";
@@ -193,6 +193,38 @@ export function FeedbackPage() {
     }))
     .filter((group) => group.cards.length > 0);
 
+  const channelEntries = Array.from(channels.entries()).sort((a, b) => b[1] - a[1]);
+  const issueFilterOptions = [
+    {
+      value: "",
+      label: "All issues",
+      count: cards.length,
+      href: withContext("/feedback", brief.region, brief.week_start),
+    },
+    ...issueOptions.map((id) => ({
+      value: id,
+      label: issueName(id),
+      count: issueCounts.get(id) ?? 0,
+      href: feedbackForIssue(id, brief.region, brief.week_start),
+    })),
+  ];
+  const departmentFilterOptions = [
+    { value: "all", label: "All departments", count: scopeCards.length },
+    ...deptOrder.map((owner) => ({
+      value: owner,
+      label: owner,
+      count: deptCounts.get(owner) ?? 0,
+    })),
+  ];
+  const channelFilterOptions = [
+    { value: "all", label: "All channels", count: scopeCards.length },
+    ...channelEntries.map(([key, count]) => ({
+      value: key,
+      label: formatChannel(key),
+      count,
+    })),
+  ];
+
   return (
     <div className="page">
       <section className="lede">
@@ -230,77 +262,37 @@ export function FeedbackPage() {
         </div>
       ) : (
         <>
-          <div className="filter-stack">
-            <div className="filter-row" role="group" aria-label="Filter feedback by issue">
-              <span className="filter-label">Issue</span>
-              <Link
-                href={withContext("/feedback", brief.region, brief.week_start)}
-                className={`filter-chip${selectedIssue === "" ? " is-active" : ""}`}
-                aria-current={selectedIssue === "" ? "page" : undefined}
-              >
-                All issues <span className="filter-count">{cards.length}</span>
-              </Link>
-              {issueOptions.map((id) => (
-                <Link
-                  key={id}
-                  href={feedbackForIssue(id, brief.region, brief.week_start)}
-                  className={`filter-chip issue-chip${selectedIssue === id ? " is-active" : ""}`}
-                  aria-current={selectedIssue === id ? "page" : undefined}
-                  title={issueName(id)}
-                >
-                  {issueName(id)} <span className="filter-count">{issueCounts.get(id) ?? 0}</span>
-                </Link>
-              ))}
-            </div>
-
-            <div className="filter-row" role="group" aria-label="Filter feedback by department">
-              <span className="filter-label">Department</span>
-              <button
-                type="button"
-                className={`filter-chip${activeDepartment === "all" ? " is-active" : ""}`}
-                onClick={() => setDepartment("all")}
-                aria-pressed={activeDepartment === "all"}
-              >
-                All departments <span className="filter-count">{scopeCards.length}</span>
-              </button>
-              {deptOrder.map((owner) => (
-                <button
-                  key={owner}
-                  type="button"
-                  className={`filter-chip${activeDepartment === owner ? " is-active" : ""}`}
-                  onClick={() => setDepartment(owner)}
-                  aria-pressed={activeDepartment === owner}
-                >
-                  {owner} <span className="filter-count">{deptCounts.get(owner)}</span>
-                </button>
-              ))}
-            </div>
-
-            <div className="filter-row" role="group" aria-label="Filter feedback by channel">
-              <span className="filter-label">Channel</span>
-              <button
-                type="button"
-                className={`filter-chip${activeChannel === "all" ? " is-active" : ""}`}
-                onClick={() => setChannel("all")}
-                aria-pressed={activeChannel === "all"}
-              >
-                All channels <span className="filter-count">{scopeCards.length}</span>
-              </button>
-              {Array.from(channels.entries())
-                .sort((a, b) => b[1] - a[1])
-                .map(([key, count]) => (
-                  <button
-                    key={key}
-                    type="button"
-                    className={`filter-chip${activeChannel === key ? " is-active" : ""}`}
-                    onClick={() => setChannel(key)}
-                    aria-pressed={activeChannel === key}
-                  >
-                    {formatChannel(key)} <span className="filter-count">{count}</span>
-                  </button>
-                ))}
-            </div>
-          </div>
+          <PillFilterNav
+            ariaLabel="Filter feedback"
+            filters={[
+              {
+                id: "issue",
+                label: "Issue",
+                value: selectedIssue,
+                valueLabel: selectedIssue ? issueName(selectedIssue) : "All issues",
+                active: selectedIssue !== "",
+                options: issueFilterOptions,
+              },
+              {
+                id: "department",
+                label: "Department",
+                value: activeDepartment,
+                valueLabel: activeDepartment === "all" ? "All departments" : activeDepartment,
+                active: activeDepartment !== "all",
+                options: departmentFilterOptions,
+                onSelect: setDepartment,
+              },
+              {
+                id: "channel",
+                label: "Channel",
+                value: activeChannel,
+                valueLabel: activeChannel === "all" ? "All channels" : formatChannel(activeChannel),
+                active: activeChannel !== "all",
+                options: channelFilterOptions,
+                onSelect: setChannel,
+              },
+            ]}
+          />
 
           {loadingEvidence ? (
             <div className="empty-state">
