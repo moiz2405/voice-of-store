@@ -66,19 +66,23 @@ export function Topbar({ onOpenMobile }: { onOpenMobile: () => void }) {
           <label className="regionjump">
             <span className="regionjump-label">Region</span>
             <span className="regionjump-field">
-              <select
-                className="regionjump-select"
-                value={region}
-                onChange={(e) => setRegion(e.target.value)}
-                aria-label="Select region"
-              >
-                {meta.regions.map((r) => (
-                  <option key={r} value={r}>
-                    {r}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown size={11} />
+              <div className="region-selector">
+                <select
+                  className="regionjump-select"
+                  value={region}
+                  onChange={(e) => setRegion(e.target.value)}
+                  aria-label="Select region"
+                >
+                  {meta.regions.map((r) => (
+                    <option key={r} value={r}>
+                      {r}
+                    </option>
+                  ))}
+                </select>
+                <svg className="region-arrow" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z" />
+                </svg>
+              </div>
             </span>
           </label>
           {currentWeek && (

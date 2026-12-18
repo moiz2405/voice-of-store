@@ -30,7 +30,10 @@ export function DepartmentsPage() {
 
       <div className="content">
         <div className="col-main">
-          <div className="dept-list">
+          <details className="dept-accordion">
+            <summary>
+              <h3>{departments.length} departments</h3>
+            </summary>
             {departments.map((dept) => (
               <article className="dept-card" key={dept.owner_function}>
                 <div className="dept-head">
@@ -81,8 +84,7 @@ export function DepartmentsPage() {
                             </IssueLink>
                             <span className="dept-issue-meta">
                               <span className={`sev ${issue.severity}`}>{issue.severity}</span>
-                              {issue.count} report{issue.count === 1 ? "" : "s"} · {issue.actionable_count ?? 0}{" "}
-                              actionable
+                              {issue.count} report{issue.count === 1 ? "" : "s"} · {issue.actionable_count ?? 0}{" "} actionable
                             </span>
                             <span className="dept-issue-go">
                               <ArrowUpRight />
@@ -92,39 +94,21 @@ export function DepartmentsPage() {
                       </div>
                     )}
                   </div>
-
-                  <div className="dept-side-info">
-                    <div>
-                      <span className="k">Emerging issue flags</span>
-                      <b>{dept.emerging.length}</b>
-                    </div>
-                    <div>
-                      <span className="k">Issue types in taxonomy</span>
-                      <b>{dept.taxonomyTypes}</b>
-                    </div>
-                  </div>
                 </div>
 
-                {dept.emerging.length > 0 && (
-                  <p className="dept-alert">
-                    <span className="watch-pill">Emerging issue</span>
-                    <span>
-                      {dept.emerging.map((flag, index) => (
-                        <span key={`${flag.store_id}-${flag.issue_type_id}`}>
-                          {index > 0 ? "; " : ""}
-                          {flag.store_name} —{" "}
-                          <IssueLink issueTypeId={flag.issue_type_id} title={`Open feedback for ${flag.issue_type}`}>
-                            {flag.issue_type}
-                          </IssueLink>
-                          {flag.lift !== undefined ? ` (${flag.lift.toFixed(1)}× chain share)` : ""}
-                        </span>
-                      ))}
-                    </span>
-                  </p>
-                )}
+                <div className="dept-side-info">
+                  <div>
+                    <span className="k">Emerging issue flags</span>
+                    <b>{dept.emerging.length}</b>
+                  </div>
+                  <div>
+                    <span className="k">Issue types in taxonomy</span>
+                    <b>{dept.taxonomyTypes}</b>
+                  </div>
+                </div>
               </article>
             ))}
-          </div>
+          </details>
         </div>
 
         <aside className="col-side">
